@@ -19,7 +19,7 @@ watch(search, (value) => {
 
 const form = useForm({
     name: '',
-    email: '',
+    username: '',
     password: '',
     role: 'Staf',
     is_active: true,
@@ -38,7 +38,7 @@ const openEdit = (user) => {
     editingUser.value = user;
     form.clearErrors();
     form.name = user.name;
-    form.email = user.email;
+    form.username = user.username;
     form.password = '';
     form.role = user.roles[0]?.name || 'Staf';
     form.is_active = Boolean(user.is_active);
@@ -64,8 +64,11 @@ const submit = () => {
     <AuthenticatedLayout>
         <template #header>
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h2 class="text-xl font-semibold leading-tight text-gray-800">Kelola User & Hak Akses</h2>
-                <button @click="openCreate" class="inline-flex justify-center items-center px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Kelola User & Hak Akses</h2>
+                    <p class="text-xs text-slate-500">Gunakan username pendek tanpa spasi agar mudah diingat staf & client.</p>
+                </div>
+                <button @click="openCreate" class="inline-flex justify-center items-center px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 shadow-xs">
                     + Tambah User
                 </button>
             </div>
@@ -73,34 +76,34 @@ const submit = () => {
 
         <div class="py-6">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-4">
-                <div v-if="$page.props.flash?.success" class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-sm">
+                <div v-if="$page.props.flash?.success" class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-sm">
                     {{ $page.props.flash.success }}
                 </div>
-                <div v-if="$page.props.flash?.error" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+                <div v-if="$page.props.flash?.error" class="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm">
                     {{ $page.props.flash.error }}
                 </div>
 
-                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-                    <input v-model="search" type="text" placeholder="Cari nama atau email user..." class="w-full sm:w-80 rounded-lg border-gray-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200/80">
+                    <input v-model="search" type="text" placeholder="Cari nama atau username..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
                 </div>
 
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead class="bg-gray-50">
+                <div class="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
                             <tr>
-                                <th class="px-4 py-3 text-left font-medium text-gray-600">Nama</th>
-                                <th class="px-4 py-3 text-left font-medium text-gray-600">Email</th>
-                                <th class="px-4 py-3 text-left font-medium text-gray-600">Role</th>
-                                <th class="px-4 py-3 text-left font-medium text-gray-600">Status</th>
-                                <th class="px-4 py-3 text-right font-medium text-gray-600">Aksi</th>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Nama Lengkap</th>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Username Login</th>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Role</th>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
+                                <th class="px-4 py-3 text-right font-semibold text-slate-600">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            <tr v-for="user in users.data" :key="user.id" class="hover:bg-gray-50">
-                                <td class="px-4 py-3 font-medium text-gray-900">{{ user.name }}</td>
-                                <td class="px-4 py-3 text-gray-600">{{ user.email }}</td>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="user in users.data" :key="user.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 font-medium text-slate-900">{{ user.name }}</td>
+                                <td class="px-4 py-3 font-mono text-xs text-slate-700 bg-slate-50/50">{{ user.username }}</td>
                                 <td class="px-4 py-3">
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200/60">
                                         {{ user.roles[0]?.name || '-' }}
                                     </span>
                                 </td>
@@ -122,47 +125,48 @@ const submit = () => {
         </div>
 
         <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
-                <h3 class="text-lg font-semibold text-gray-900">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+                <h3 class="text-lg font-bold text-slate-800">
                     {{ editingUser ? 'Ubah Data User' : 'Tambah User Baru' }}
                 </h3>
 
                 <form @submit.prevent="submit" class="space-y-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
-                        <input v-model="form.name" type="text" required class="mt-1 w-full rounded-lg border-gray-300 text-sm" />
+                        <label class="block text-sm font-medium text-slate-700">Nama Lengkap / Toko Client</label>
+                        <input v-model="form.name" type="text" required placeholder="Contoh: Warung Bu Siti" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
                         <p v-if="form.errors.name" class="text-xs text-red-600 mt-1">{{ form.errors.name }}</p>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Email</label>
-                        <input v-model="form.email" type="email" required class="mt-1 w-full rounded-lg border-gray-300 text-sm" />
-                        <p v-if="form.errors.email" class="text-xs text-red-600 mt-1">{{ form.errors.email }}</p>
+                        <label class="block text-sm font-medium text-slate-700">Username (Tanpa Spasi)</label>
+                        <input v-model="form.username" type="text" required placeholder="Contoh: busiti" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        <p class="text-[11px] text-slate-400 mt-1">Hanya huruf kecil, angka, atau garis bawah (_).</p>
+                        <p v-if="form.errors.username" class="text-xs text-red-600 mt-1">{{ form.errors.username }}</p>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">
-                            Password {{ editingUser ? '(Kosongkan jika tidak diubah)' : '' }}
+                        <label class="block text-sm font-medium text-slate-700">
+                            Password {{ editingUser ? '(Kosongkan jika tidak diubah)' : '(Minimal 6 karakter)' }}
                         </label>
-                        <input v-model="form.password" type="password" :required="!editingUser" class="mt-1 w-full rounded-lg border-gray-300 text-sm" />
+                        <input v-model="form.password" type="password" :required="!editingUser" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
                         <p v-if="form.errors.password" class="text-xs text-red-600 mt-1">{{ form.errors.password }}</p>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Role</label>
-                        <select v-model="form.role" class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                        <label class="block text-sm font-medium text-slate-700">Role</label>
+                        <select v-model="form.role" class="mt-1 w-full rounded-xl border-slate-300 text-sm">
                             <option v-for="r in roles" :key="r" :value="r">{{ r }}</option>
                         </select>
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <input id="is_active" v-model="form.is_active" type="checkbox" class="rounded border-gray-300 text-emerald-600" />
-                        <label for="is_active" class="text-sm text-gray-700">Akun Aktif</label>
+                        <input id="is_active" v-model="form.is_active" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                        <label for="is_active" class="text-sm text-slate-700">Akun Aktif</label>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Batal</button>
-                        <button type="submit" :disabled="form.processing" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
+                        <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                        <button type="submit" :disabled="form.processing" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 disabled:opacity-50 font-medium">
                             Simpan
                         </button>
                     </div>

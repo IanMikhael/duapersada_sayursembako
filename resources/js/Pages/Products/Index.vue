@@ -1,0 +1,275 @@
+<script setup>
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { Head, useForm, router } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+
+const props = defineProps({
+    products: Object,
+    categories: Array,
+    filters: Object,
+});
+
+const search = ref(props.filters.search || '');
+const categoryId = ref(props.filters.category_id || '');
+const showModal = ref(false);
+const showCategoryModal = ref(false);
+const showHistoryModal = ref(false);
+const editingProduct = ref(null);
+const selectedHistoryProduct = ref(null);
+
+const applyFilter = () => {
+    router.get(route('products.index'), {
+        search: search.value,
+        category_id: categoryId.value,
+    }, { preserveState: true, replace: true });
+};
+
+watch([search, categoryId], applyFilter);
+
+const units = ['kg', 'ikat', 'pcs', 'liter', 'pack'];
+
+const form = useForm({
+    category_id: '',
+    name: '',
+    unit: 'kg',
+    cost_price: 0,
+    sell_price: 0,
+    is_active: true,
+});
+
+const categoryForm = useForm({
+    name: '',
+});
+
+const formatRupiah = (val) => {
+    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
+};
+
+const openCreate = () => {
+    editingProduct.value = null;
+    form.reset();
+    form.clearErrors();
+    form.category_id = props.categories[0]?.id || '';
+    form.unit = 'kg';
+    form.is_active = true;
+    showModal.value = true;
+};
+
+const openEdit = (product) => {
+    editingProduct.value = product;
+    form.clearErrors();
+    form.category_id = product.category_id;
+    form.name = product.name;
+    form.unit = product.unit;
+    form.cost_price = product.cost_price;
+    form.sell_price = product.sell_price;
+    form.is_active = Boolean(product.is_active);
+    showModal.value = true;
+};
+
+const openHistory = (product) => {
+    selectedHistoryProduct.value = product;
+    showHistoryModal.value = true;
+};
+
+const submit = () => {
+    if (editingProduct.value) {
+        form.put(route('products.update', editingProduct.value.id), {
+            onSuccess: () => { showModal.value = false; },
+        });
+    } else {
+        form.post(route('products.store'), {
+            onSuccess: () => { showModal.value = false; },
+        });
+    }
+};
+
+const submitCategory = () => {
+    categoryForm.post(route('categories.store'), {
+        onSuccess: () => {
+            categoryForm.reset();
+            showCategoryModal.value = false;
+        },
+    });
+};
+</script>
+
+<template>
+    <Head title="Master Barang" />
+
+    <AuthenticatedLayout>
+        <template #header>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">Master Barang & Harga</h2>
+                    <p class="text-xs text-slate-500">Setiap perubahan harga modal/jual otomatis tercatat di riwayat tanpa mengubah nota lama.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button @click="showCategoryModal = true" class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50">
+                        + Kategori
+                    </button>
+                    <button @click="openCreate" class="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 shadow-xs">
+                        + Tambah Barang
+                    </button>
+                </div>
+            </div>
+        </template>
+
+        <div class="py-6">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-4">
+                <div v-if="$page.props.flash?.success" class="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-sm">
+                    {{ $page.props.flash.success }}
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col sm:flex-row gap-3">
+                    <input v-model="search" type="text" placeholder="Cari nama sayur atau sembako..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                    <select v-model="categoryId" class="w-full sm:w-52 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+                        <option value="">Semua Kategori</option>
+                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                    </select>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Nama Barang</th>
+                                <th class="px-4 py-3 text-left font-semibold text-slate-600">Kategori</th>
+                                <th class="px-4 py-3 text-right font-semibold text-slate-600">Harga Modal</th>
+                                <th class="px-4 py-3 text-right font-semibold text-slate-600">Harga Jual</th>
+                                <th class="px-4 py-3 text-right font-semibold text-slate-600">Estimasi Untung</th>
+                                <th class="px-4 py-3 text-center font-semibold text-slate-600">Status</th>
+                                <th class="px-4 py-3 text-right font-semibold text-slate-600">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="item in products.data" :key="item.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-slate-900">{{ item.name }}</div>
+                                    <div class="text-xs text-slate-400">Satuan: {{ item.unit }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span :class="item.category?.name === 'Sayur' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" class="px-2.5 py-0.5 rounded-full text-xs font-medium">
+                                        {{ item.category?.name }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right text-slate-600">{{ formatRupiah(item.cost_price) }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ formatRupiah(item.sell_price) }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <span :class="(item.sell_price - item.cost_price) < 0 ? 'text-red-600 font-semibold' : 'text-emerald-600 font-medium'">
+                                        {{ formatRupiah(item.sell_price - item.cost_price) }} / {{ item.unit }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span :class="item.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'" class="px-2.5 py-0.5 rounded-full text-xs font-medium">
+                                        {{ item.is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                                    <button @click="openHistory(item)" class="text-sky-600 hover:text-sky-800 text-xs font-medium">
+                                        Riwayat Harga
+                                    </button>
+                                    <button @click="openEdit(item)" class="text-emerald-600 hover:text-emerald-800 font-medium">
+                                        Ubah
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+                <h3 class="text-lg font-bold text-slate-800">
+                    {{ editingProduct ? 'Ubah Barang & Harga' : 'Tambah Barang Baru' }}
+                </h3>
+
+                <form @submit.prevent="submit" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">Nama Barang</label>
+                        <input v-model="form.name" type="text" required placeholder="Contoh: Cabai Rawit Merah" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        <p v-if="form.errors.name" class="text-xs text-red-600 mt-1">{{ form.errors.name }}</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">Kategori</label>
+                            <select v-model="form.category_id" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
+                                <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">Satuan</label>
+                            <select v-model="form.unit" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
+                                <option v-for="u in units" :key="u" :value="u">{{ u }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">Harga Modal (Rp)</label>
+                            <input v-model.number="form.cost_price" type="number" min="0" required class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700">Harga Jual (Rp)</label>
+                            <input v-model.number="form.sell_price" type="number" min="0" required class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        </div>
+                    </div>
+
+                    <div v-if="form.sell_price < form.cost_price" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                        ⚠️ <b>Perhatian:</b> Harga jual lebih rendah dari harga modal (rugi {{ formatRupiah(form.cost_price - form.sell_price) }}/{{ form.unit }}). Data tetap bisa disimpan.
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input id="prod_active" v-model="form.is_active" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                        <label for="prod_active" class="text-sm text-slate-700">Barang Aktif Dijual</label>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="showModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                        <button type="submit" :disabled="form.processing" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 font-medium">
+                            Simpan Barang
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div v-if="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+                <h3 class="text-lg font-bold text-slate-800">Tambah Kategori Baru</h3>
+                <form @submit.prevent="submitCategory" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">Nama Kategori</label>
+                        <input v-model="categoryForm.name" type="text" required placeholder="Contoh: Bumbu Dapur / Buah" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        <p v-if="categoryForm.errors.name" class="text-xs text-red-600 mt-1">{{ categoryForm.errors.name }}</p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" @click="showCategoryModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                        <button type="submit" :disabled="categoryForm.processing" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 font-medium">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div v-if="showHistoryModal && selectedHistoryProduct" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800">Riwayat Harga: {{ selectedHistoryProduct.name }}</h3>
+                    <button @click="showHistoryModal = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+                <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto text-sm">
+                    <div v-for="h in selectedHistoryProduct.price_histories" :key="h.id" class="py-2.5 flex justify-between items-center">
+                        <div>
+                            <div class="font-medium text-slate-800">Modal: {{ formatRupiah(h.cost_price) }} | Jual: {{ formatRupiah(h.sell_price) }}</div>
+                            <div class="text-xs text-slate-400">Oleh: {{ h.user?.name || 'Sistem' }} • {{ new Date(h.created_at).toLocaleDateString('id-ID') }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </AuthenticatedLayout>
+</template>

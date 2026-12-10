@@ -1,8 +1,13 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Schedule::call(function () {
+    $source = database_path('database.sqlite');
+    if (File::exists($source)) {
+        $backupDir = storage_path('app/backups');
+        File::ensureDirectoryExists($backupDir);
+        File::copy($source, $backupDir . '/dua-persada-' . now()->format('Y-m-d') . '.sqlite');
+    }
+})->dailyAt('23:55');
