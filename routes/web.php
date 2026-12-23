@@ -35,6 +35,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/sales', [SaleController::class, 'store'])->name('sales.store');
         Route::get('/sales/{sale}/edit', [SaleController::class, 'edit'])->name('sales.edit');
         Route::put('/sales/{sale}', [SaleController::class, 'update'])->name('sales.update');
+        Route::post('/sales/{sale}/payments', [SaleController::class, 'addPayment'])->name('sales.payments.store');
 
         Route::get('/wastes', [WasteController::class, 'index'])->name('wastes.index');
         Route::post('/wastes', [WasteController::class, 'store'])->name('wastes.store');

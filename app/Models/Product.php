@@ -18,6 +18,8 @@ class Product extends Model
         'cost_price',
         'sell_price',
         'is_active',
+        'track_stock',
+        'stock',
     ];
 
     protected function casts(): array

@@ -36,6 +36,8 @@ class ProductController extends Controller
             'cost_price' => ['required', 'integer', 'min:0'],
             'sell_price' => ['required', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'track_stock' => ['boolean'],
+            'stock' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $product = Product::create([
@@ -62,6 +64,8 @@ class ProductController extends Controller
             'cost_price' => ['required', 'integer', 'min:0'],
             'sell_price' => ['required', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
+            'track_stock' => ['boolean'],
+            'stock' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $priceChanged = $product->cost_price !== (int) $validated['cost_price']
@@ -85,5 +89,32 @@ class ProductController extends Controller
     {
         $product->delete();
         return back()->with('success', 'Barang berhasil dihapus.');
+    }
+
+    public function adjustStock(Request $request, Product $product)
+    {
+        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']), 403);
+
+        $validated = $request->validate([
+            'type' => ['required', 'in:add,subtract,set'],
+            'qty' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $qty = (float) $validated['qty'];
+
+        if (!$product->track_stock) {
+            $product->update(['track_stock' => true]);
+        }
+
+        if ($validated['type'] === 'add') {
+            $product->increment('stock', $qty);
+        } elseif ($validated['type'] === 'subtract') {
+            $newStock = max(0, (float) $product->stock - $qty);
+            $product->update(['stock' => $newStock]);
+        } else {
+            $product->update(['stock' => $qty]);
+        }
+
+        return back()->with('success', "Stok {$product->name} berhasil diperbarui.");
     }
 }

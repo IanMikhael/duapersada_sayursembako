@@ -1,25 +1,51 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, useForm, Link } from '@inertiajs/vue3';
+import InputError from '@/Components/InputError.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
     sale: { type: Object, default: null },
-    products: Array,
-    clients: Array,
+    products: { type: Array, default: () => [] },
+    clients: { type: Array, default: () => [] },
     packages: { type: Array, default: () => [] },
-    canViewProfit: Boolean,
-    defaultDate: String,
+    canViewProfit: { type: Boolean, default: false },
+    defaultDate: { type: String, required: true },
 });
 
-const clientSearch = ref('');
-const selectedPackageId = ref('');
-const hasClients = computed(() => props.clients && props.clients.length > 0);
+const isEdit = computed(() => !!props.sale);
+
+const formatRupiah = (val) => {
+    const num = Number(val || 0);
+    return 'Rp ' + num.toLocaleString('id-ID');
+};
+
+const initialItems = props.sale
+    ? props.sale.items.map((item) => ({
+          is_custom: !!item.is_custom,
+          product_id: item.product_id || '',
+          item_name: item.item_name || item.product?.name || '',
+          item_unit: item.item_unit || item.product?.unit || 'pcs',
+          qty: Number(item.qty),
+          cost_price: Number(item.cost_price),
+          sell_price: Number(item.sell_price),
+      }))
+    : [
+          {
+              is_custom: false,
+              product_id: '',
+              item_name: '',
+              item_unit: 'pcs',
+              qty: 1,
+              cost_price: 0,
+              sell_price: 0,
+          },
+      ];
 
 const form = useForm({
     sold_at: props.defaultDate,
-    client_mode: props.sale ? 'existing' : (hasClients.value ? 'existing' : 'new'),
-    client_id: props.sale?.client_id || (props.clients[0]?.id || ''),
+    client_mode: 'existing',
+    client_id: props.sale?.client_id || '',
     new_client: {
         name: '',
         phone: '',
@@ -28,321 +54,494 @@ const form = useForm({
         username: '',
         password: '',
     },
-    items: props.sale?.items?.length
-        ? props.sale.items.map(i => ({
-            product_id: i.product_id,
-            qty: i.qty,
-            cost_price: i.cost_price,
-            sell_price: i.sell_price,
-        }))
-        : [{ product_id: '', qty: 1, cost_price: 0, sell_price: 0 }],
+    payment_method: props.sale?.payment_method || 'cash',
+    paid_amount: props.sale?.paid_amount ?? 0,
+    due_date: props.sale?.due_date ? String(props.sale.due_date).substring(0, 10) : '',
+    payment_notes: props.sale?.payment_notes || '',
+    items: initialItems,
 });
 
-const allErrorMessages = computed(() => Object.values(form.errors || {}));
+const selectedPackageId = ref('');
 
-const filteredClients = computed(() => {
-    if (!clientSearch.value) return props.clients;
-    const q = clientSearch.value.toLowerCase();
-    return props.clients.filter(c =>
-        c.name.toLowerCase().includes(q) || (c.phone && c.phone.includes(q))
-    );
-});
-
-const formatRupiah = (val) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
+const addItemRow = (isCustom = false) => {
+    form.items.push({
+        is_custom: isCustom,
+        product_id: '',
+        item_name: '',
+        item_unit: 'pcs',
+        qty: 1,
+        cost_price: 0,
+        sell_price: 0,
+    });
 };
 
-const getProduct = (id) => props.products.find(p => p.id === Number(id));
+const removeItemRow = (index) => {
+    if (form.items.length > 1) {
+        form.items.splice(index, 1);
+    }
+};
 
-const onProductChange = (index) => {
-    const prod = getProduct(form.items[index].product_id);
-    if (prod) {
-        form.items[index].cost_price = prod.cost_price;
-        form.items[index].sell_price = prod.sell_price;
+const toggleCustomMode = (row) => {
+    row.is_custom = !row.is_custom;
+    if (row.is_custom) {
+        row.product_id = '';
+    } else {
+        row.item_name = '';
+        row.item_unit = 'pcs';
+    }
+};
+
+const onSelectProduct = (row) => {
+    const product = props.products.find((p) => p.id === Number(row.product_id));
+    if (product) {
+        row.item_name = product.name;
+        row.item_unit = product.unit || 'pcs';
+        row.cost_price = Number(product.cost_price || 0);
+        row.sell_price = Number(product.sell_price || 0);
     }
 };
 
 const applyPackage = () => {
-    const pkg = props.packages.find(p => p.id === Number(selectedPackageId.value));
-    if (!pkg) return;
+    if (!selectedPackageId.value) return;
+    const pkg = props.packages.find((p) => p.id === Number(selectedPackageId.value));
+    if (!pkg || !pkg.items?.length) return;
 
-    if (form.items.length === 1 && !form.items[0].product_id) {
-        form.items = [];
+    const mapped = pkg.items.map((pi) => ({
+        is_custom: false,
+        product_id: pi.product_id,
+        item_name: pi.product?.name || '',
+        item_unit: pi.product?.unit || 'pcs',
+        qty: Number(pi.qty || 1),
+        cost_price: Number(pi.product?.cost_price || 0),
+        sell_price: Number(pi.sell_price ?? pi.product?.sell_price ?? 0),
+    }));
+
+    if (form.items.length === 1 && !form.items[0].product_id && !form.items[0].item_name) {
+        form.items = mapped;
+    } else {
+        form.items.push(...mapped);
     }
-
-    pkg.items.forEach(pkgItem => {
-        const prod = getProduct(pkgItem.product_id) || pkgItem.product;
-        if (prod) {
-            form.items.push({
-                product_id: prod.id,
-                qty: pkgItem.qty,
-                cost_price: prod.cost_price,
-                sell_price: pkgItem.custom_sell_price ?? prod.sell_price,
-            });
-        }
-    });
-
     selectedPackageId.value = '';
 };
 
-const addItem = () => {
-    form.items.push({ product_id: '', qty: 1, cost_price: 0, sell_price: 0 });
-};
+const grandTotal = computed(() =>
+    form.items.reduce((sum, row) => sum + Math.round(Number(row.qty || 0) * Number(row.sell_price || 0)), 0)
+);
 
-const removeItem = (idx) => {
-    if (form.items.length > 1) {
-        form.items.splice(idx, 1);
-    }
-};
+const grandCost = computed(() =>
+    form.items.reduce((sum, row) => sum + Math.round(Number(row.qty || 0) * Number(row.cost_price || 0)), 0)
+);
 
-const itemSubtotal = (item) => Math.round((Number(item.sell_price) || 0) * (Number(item.qty) || 0));
-const itemProfit = (item) => itemSubtotal(item) - Math.round((Number(item.cost_price) || 0) * (Number(item.qty) || 0));
+const grandProfit = computed(() => grandTotal.value - grandCost.value);
 
-const grandTotal = computed(() => form.items.reduce((sum, i) => sum + itemSubtotal(i), 0));
-const grandProfit = computed(() => form.items.reduce((sum, i) => sum + itemProfit(i), 0));
+const isCreditOrKasbon = computed(() => ['credit', 'kasbon'].includes(form.payment_method));
+
+const effectivePaid = computed(() => {
+    if (!isCreditOrKasbon.value) return grandTotal.value;
+    return Math.min(grandTotal.value, Math.max(0, Number(form.paid_amount || 0)));
+});
+
+const remainingAmount = computed(() => Math.max(0, grandTotal.value - effectivePaid.value));
 
 const submit = () => {
-    if (props.sale) {
-        form.put(route('sales.update', props.sale.id), {
-            preserveScroll: true,
-        });
+    if (!isCreditOrKasbon.value) {
+        form.paid_amount = grandTotal.value;
+        form.due_date = '';
+    }
+    if (isEdit.value) {
+        form.put(route('sales.update', props.sale.id));
     } else {
-        form.post(route('sales.store'), {
-            preserveScroll: true,
-        });
+        form.post(route('sales.store'));
     }
 };
 </script>
 
 <template>
-    <Head :title="sale ? 'Ubah Transaksi' : 'Catat Penjualan'" />
+    <Head :title="isEdit ? 'Edit Transaksi Penjualan' : 'Catat Transaksi Penjualan'" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex items-center justify-between">
+        <div class="max-w-5xl mx-auto space-y-6">
+            <!-- Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h2 class="text-xl font-bold text-slate-800">
-                        {{ sale ? `Ubah Nota ${sale.invoice_no}` : 'Catat Penjualan Baru' }}
-                    </h2>
-                    <p class="text-xs text-slate-500">Pilih client lama/baru, lalu pilih paket penjualan atau input barang satuan.</p>
+                    <h1 class="text-2xl font-extrabold text-slate-900">
+                        {{ isEdit ? `Edit Transaksi ${sale.invoice_no}` : 'Catat Penjualan Baru' }}
+                    </h1>
+                    <p class="text-sm text-slate-500 mt-0.5">
+                        Mendukung <b>Master Barang</b> maupun <b>Transaksi Tanpa Stok (Custom)</b> serta pembayaran <b>Cash / Transfer / Credit / Kasbon</b>.
+                    </p>
                 </div>
-                <Link :href="route('sales.index')" class="text-sm font-medium text-slate-600 hover:text-slate-900">
-                    ← Kembali
+                <Link
+                    :href="route('sales.index')"
+                    class="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                    ← Kembali ke Daftar
                 </Link>
             </div>
-        </template>
 
-        <div class="py-6">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-4">
-                <!-- Alert Validasi Error Jelas -->
-                <div v-if="allErrorMessages.length > 0" class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm space-y-1">
-                    <div class="font-bold">Transaksi belum dapat disimpan karena data berikut:</div>
-                    <ul class="list-disc list-inside text-xs space-y-0.5">
-                        <li v-for="(err, idx) in allErrorMessages" :key="idx">{{ err }}</li>
-                    </ul>
-                </div>
+            <form @submit.prevent="submit" class="space-y-6">
+                <!-- 1. Info Tanggal & Client -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-5">
+                    <h2 class="text-base font-bold text-slate-900">1. Informasi Waktu & Client</h2>
 
-                <!-- Peringatan jika Master Barang masih kosong -->
-                <div v-if="products.length === 0" class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center justify-between">
-                    <span>Belum ada data barang aktif di Master Barang. Tambahkan barang terlebih dahulu sebelum mencatat penjualan.</span>
-                    <Link :href="route('products.index')" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-semibold rounded-xl shrink-0">
-                        Ke Master Barang →
-                    </Link>
-                </div>
-
-                <form @submit.prevent="submit" class="space-y-6">
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                            <div>
-                                <h3 class="font-bold text-slate-800">1. Informasi Pembeli & Tanggal</h3>
-                                <p class="text-xs text-slate-500">Perubahan harga hanya memperbarui master jika tanggal transaksi hari ini.</p>
-                            </div>
-                            <div class="w-full sm:w-56">
-                                <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal & Jam</label>
-                                <input v-model="form.sold_at" type="datetime-local" required class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
-                            </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                                Tanggal & Jam Transaksi
+                            </label>
+                            <input
+                                type="datetime-local"
+                                v-model="form.sold_at"
+                                required
+                                class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            />
+                            <InputError :message="form.errors.sold_at" class="mt-1" />
                         </div>
 
-                        <div v-if="!sale" class="flex gap-2 p-1 bg-slate-100 rounded-xl w-full sm:w-fit">
-                            <button
-                                type="button"
-                                @click="form.client_mode = 'existing'"
-                                :class="form.client_mode === 'existing' ? 'bg-white text-emerald-700 shadow-xs font-semibold' : 'text-slate-600'"
-                                class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm transition"
-                            >
-                                Client Lama ({{ clients.length }})
-                            </button>
-                            <button
-                                type="button"
-                                @click="form.client_mode = 'new'"
-                                :class="form.client_mode === 'new' ? 'bg-white text-emerald-700 shadow-xs font-semibold' : 'text-slate-600'"
-                                class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm transition"
-                            >
-                                + Client Baru
-                            </button>
-                        </div>
-
-                        <div v-if="form.client_mode === 'existing' || sale" class="space-y-2">
-                            <label class="block text-sm font-medium text-slate-700">Pilih Client</label>
-                            <input v-model="clientSearch" type="text" placeholder="Ketik cepat nama warung / nomor HP untuk menyaring..." class="w-full sm:w-80 rounded-xl border-slate-200 bg-slate-50 text-xs mb-1.5" />
-                            <select v-model="form.client_id" :required="form.client_mode === 'existing'" class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">
-                                <option value="" disabled>-- Pilih Client --</option>
-                                <option v-for="c in filteredClients" :key="c.id" :value="c.id">
-                                    {{ c.name }} {{ c.phone ? `(${c.phone})` : '' }} {{ c.user ? `[Akun: ${c.user.username}]` : '' }}
-                                </option>
-                            </select>
-                            <p v-if="!hasClients" class="text-xs text-amber-700">
-                                Daftar client masih kosong. Klik tab <b>"+ Client Baru"</b> di atas untuk menambah pembeli.
-                            </p>
-                            <p v-if="form.errors.client_id" class="text-xs text-red-600">{{ form.errors.client_id }}</p>
-                        </div>
-
-                        <div v-else class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700">Nama Client / Toko *</label>
-                                    <input v-model="form.new_client.name" type="text" :required="form.client_mode === 'new'" placeholder="Contoh: Warung Bu Ani" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
-                                    <p v-if="form.errors['new_client.name']" class="text-xs text-red-600 mt-1">{{ form.errors['new_client.name'] }}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700">No. HP / WhatsApp</label>
-                                    <input v-model="form.new_client.phone" type="text" placeholder="0812..." class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700">Alamat Singkat</label>
-                                <input v-model="form.new_client.address" type="text" placeholder="Pasar / Jalan..." class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
-                            </div>
-
-                            <div class="pt-2 border-t border-emerald-200/60 space-y-3">
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input v-model="form.new_client.create_account" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
-                                    <span class="text-sm font-medium text-slate-800">Sekaligus buatkan akun login agar client ini bisa cek nota sendiri</span>
-                                </label>
-
-                                <div v-if="form.new_client.create_account" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-600">Username Pendek (Tanpa Spasi) *</label>
-                                        <input v-model="form.new_client.username" type="text" :required="form.new_client.create_account" placeholder="Contoh: buani" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
-                                        <p v-if="form.errors['new_client.username']" class="text-xs text-red-600 mt-1">{{ form.errors['new_client.username'] }}</p>
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-medium text-slate-600">Password Awal (Min 6 karakter) *</label>
-                                        <input v-model="form.new_client.password" type="text" :required="form.new_client.create_account" placeholder="Contoh: 123456" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
-                                        <p v-if="form.errors['new_client.password']" class="text-xs text-red-600 mt-1">{{ form.errors['new_client.password'] }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 space-y-4">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <h3 class="font-bold text-slate-800">2. Daftar Barang Belanja</h3>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <div v-if="packages.length > 0" class="flex items-center gap-1.5">
-                                    <select v-model="selectedPackageId" class="rounded-xl border-sky-300 bg-sky-50/70 text-sky-900 text-xs font-medium">
-                                        <option value="">-- Pilih Paket Siap Pakai --</option>
-                                        <option v-for="pkg in packages" :key="pkg.id" :value="pkg.id">
-                                            📦 {{ pkg.name }} ({{ pkg.items.length }} item)
-                                        </option>
-                                    </select>
-                                    <button
-                                        type="button"
-                                        @click="applyPackage"
-                                        :disabled="!selectedPackageId"
-                                        class="px-3 py-1.5 bg-sky-600 text-white text-xs font-semibold rounded-xl hover:bg-sky-700 disabled:opacity-40"
-                                    >
-                                        Masukkan Paket
-                                    </button>
-                                </div>
-
-                                <button type="button" @click="addItem" class="px-3.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold text-xs rounded-xl border border-emerald-200">
-                                    + Tambah Barang Satuan
+                        <div v-if="!isEdit">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                                Mode Client
+                            </label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    @click="form.client_mode = 'existing'"
+                                    :class="form.client_mode === 'existing' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'"
+                                    class="py-2.5 px-3 rounded-xl border text-xs font-bold transition"
+                                >
+                                    Client Terdaftar
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="form.client_mode = 'new'"
+                                    :class="form.client_mode === 'new' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'"
+                                    class="py-2.5 px-3 rounded-xl border text-xs font-bold transition"
+                                >
+                                    + Client Baru
                                 </button>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="space-y-3">
-                            <div v-for="(item, idx) in form.items" :key="idx" class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3">
-                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                                    <div class="sm:col-span-4">
-                                        <label class="block text-xs font-medium text-slate-600 mb-1">Pilih Barang</label>
-                                        <select v-model="item.product_id" @change="onProductChange(idx)" required class="w-full rounded-xl border-slate-300 text-sm">
-                                            <option value="" disabled>-- Pilih Sayur / Sembako --</option>
-                                            <option v-for="p in products" :key="p.id" :value="p.id">
-                                                {{ p.name }} ({{ p.unit }})
-                                            </option>
-                                        </select>
-                                    </div>
+                    <div v-if="form.client_mode === 'existing' || isEdit">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Pilih Client / Pembeli
+                        </label>
+                        <select
+                            v-model="form.client_id"
+                            required
+                            class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        >
+                            <option value="">-- Pilih Client --</option>
+                            <option v-for="c in clients" :key="c.id" :value="c.id">
+                                {{ c.name }} {{ c.phone ? `(${c.phone})` : '' }}
+                            </option>
+                        </select>
+                        <InputError :message="form.errors.client_id" class="mt-1" />
+                    </div>
 
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-xs font-medium text-slate-600 mb-1">
-                                            Jumlah {{ getProduct(item.product_id) ? `(${getProduct(item.product_id).unit})` : '' }}
-                                        </label>
-                                        <input v-model.number="item.qty" type="number" step="0.001" min="0.001" required class="w-full rounded-xl border-slate-300 text-sm" />
-                                    </div>
-
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-xs font-medium text-slate-600 mb-1">Harga Modal (Rp)</label>
-                                        <input v-model.number="item.cost_price" type="number" min="0" required class="w-full rounded-xl border-slate-300 text-sm" />
-                                    </div>
-
-                                    <div class="sm:col-span-2">
-                                        <label class="block text-xs font-medium text-slate-600 mb-1">Harga Jual (Rp)</label>
-                                        <input v-model.number="item.sell_price" type="number" min="0" required class="w-full rounded-xl border-slate-300 text-sm" />
-                                    </div>
-
-                                    <div class="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
-                                        <div class="text-right">
-                                            <div class="text-[11px] text-slate-400">Subtotal</div>
-                                            <div class="font-bold text-slate-800 text-sm">{{ formatRupiah(itemSubtotal(item)) }}</div>
-                                        </div>
-                                        <button v-if="form.items.length > 1" type="button" @click="removeItem(idx)" class="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Hapus baris">
-                                            ✕
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <span v-if="item.sell_price < item.cost_price" class="text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                                        ⚠️ Harga jual di bawah modal! Tetap bisa disimpan.
-                                    </span>
-                                    <span v-else class="text-slate-400">Harga otomatis mengikuti master terakhir / harga paket.</span>
-
-                                    <span v-if="canViewProfit" :class="itemProfit(item) < 0 ? 'text-red-600' : 'text-emerald-600'" class="font-semibold">
-                                        Untung item: {{ formatRupiah(itemProfit(item)) }}
-                                    </span>
-                                </div>
+                    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Client Baru *</label>
+                            <input type="text" v-model="form.new_client.name" required class="w-full rounded-xl border-slate-300 text-sm" placeholder="Contoh: Warung Bu Siti" />
+                            <InputError :message="form.errors['new_client.name']" class="mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">No. HP / WA</label>
+                            <input type="text" v-model="form.new_client.phone" class="w-full rounded-xl border-slate-300 text-sm" placeholder="0812..." />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Alamat</label>
+                            <input type="text" v-model="form.new_client.address" class="w-full rounded-xl border-slate-300 text-sm" placeholder="Alamat pengantaran" />
+                        </div>
+                        <div class="md:col-span-2 flex items-center gap-2">
+                            <input id="create_acc" type="checkbox" v-model="form.new_client.create_account" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                            <label for="create_acc" class="text-xs font-semibold text-slate-700">Sekaligus buatkan akun login untuk pembeli ini</label>
+                        </div>
+                        <template v-if="form.new_client.create_account">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Username *</label>
+                                <input type="text" v-model="form.new_client.username" class="w-full rounded-xl border-slate-300 text-sm" placeholder="busiti" />
+                                <InputError :message="form.errors['new_client.username']" class="mt-1" />
                             </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Password *</label>
+                                <input type="password" v-model="form.new_client.password" class="w-full rounded-xl border-slate-300 text-sm" placeholder="Minimal 6 karakter" />
+                                <InputError :message="form.errors['new_client.password']" class="mt-1" />
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 2. Daftar Barang (Master & Tanpa Stok / Custom) -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">2. Rincian Barang Dijual</h2>
+                            <p class="text-xs text-slate-500">Klik tombol <b>Mode Custom</b> pada baris barang untuk transaksi tanpa stok / barang bebas.</p>
                         </div>
 
-                        <div class="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="flex flex-wrap gap-6">
-                                <div>
-                                    <div class="text-xs text-slate-500">Total Tagihan Client</div>
-                                    <div class="text-2xl font-extrabold text-slate-900">{{ formatRupiah(grandTotal) }}</div>
-                                </div>
-                                <div v-if="canViewProfit">
-                                    <div class="text-xs text-slate-500">Estimasi Untung Nota</div>
-                                    <div :class="grandProfit < 0 ? 'text-red-600' : 'text-emerald-600'" class="text-2xl font-extrabold">
-                                        {{ formatRupiah(grandProfit) }}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <button
-                                type="submit"
-                                :disabled="form.processing"
-                                class="w-full sm:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-sm transition disabled:opacity-50"
-                            >
-                                {{ form.processing ? 'Menyimpan Transaksi...' : 'Simpan Transaksi' }}
+                        <div v-if="packages.length" class="flex items-center gap-2">
+                            <select v-model="selectedPackageId" class="rounded-xl border-slate-300 text-xs py-2">
+                                <option value="">+ Muat Paket...</option>
+                                <option v-for="pkg in packages" :key="pkg.id" :value="pkg.id">{{ pkg.name }}</option>
+                            </select>
+                            <button type="button" @click="applyPackage" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900">
+                                Terapkan
                             </button>
                         </div>
                     </div>
-                </form>
-            </div>
+
+                    <div class="space-y-3">
+                        <div
+                            v-for="(row, idx) in form.items"
+                            :key="idx"
+                            class="p-4 rounded-2xl border transition"
+                            :class="row.is_custom ? 'bg-amber-50/50 border-amber-200' : 'bg-slate-50/70 border-slate-200'"
+                        >
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-extrabold text-slate-500">#{{ idx + 1 }}</span>
+                                    <button
+                                        type="button"
+                                        @click="toggleCustomMode(row)"
+                                        class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition"
+                                        :class="row.is_custom ? 'bg-amber-500 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'"
+                                    >
+                                        {{ row.is_custom ? '✓ Mode Tanpa Stok / Custom' : 'Ganti ke Tanpa Stok / Custom' }}
+                                    </button>
+                                </div>
+                                <button
+                                    v-if="form.items.length > 1"
+                                    type="button"
+                                    @click="removeItemRow(idx)"
+                                    class="text-xs font-bold text-red-600 hover:text-red-700"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                <!-- Jika Master Barang -->
+                                <div v-if="!row.is_custom" class="sm:col-span-5">
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Pilih Master Barang</label>
+                                    <select
+                                        v-model="row.product_id"
+                                        @change="onSelectProduct(row)"
+                                        required
+                                        class="w-full rounded-xl border-slate-300 text-xs focus:border-emerald-500 focus:ring-emerald-500"
+                                    >
+                                        <option value="">-- Pilih Barang --</option>
+                                        <option v-for="p in products" :key="p.id" :value="p.id">
+                                            {{ p.name }} ({{ p.unit }}) - {{ formatRupiah(p.sell_price) }}
+                                        </option>
+                                    </select>
+                                    <InputError :message="form.errors[`items.${idx}.product_id`]" class="mt-1" />
+                                </div>
+
+                                <!-- Jika Custom / Tanpa Stok -->
+                                <template v-else>
+                                    <div class="sm:col-span-3">
+                                        <label class="block text-[11px] font-bold text-amber-800 mb-1">Nama Barang (Bebas) *</label>
+                                        <input
+                                            type="text"
+                                            v-model="row.item_name"
+                                            required
+                                            placeholder="Misal: Sayur Titipan / Ongkir"
+                                            class="w-full rounded-xl border-amber-300 text-xs focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                        <InputError :message="form.errors[`items.${idx}.item_name`]" class="mt-1" />
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[11px] font-bold text-amber-800 mb-1">Satuan</label>
+                                        <input
+                                            type="text"
+                                            v-model="row.item_unit"
+                                            placeholder="pcs / kg / ikat"
+                                            class="w-full rounded-xl border-amber-300 text-xs focus:border-amber-500 focus:ring-amber-500"
+                                        />
+                                    </div>
+                                </template>
+
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Qty</label>
+                                    <input
+                                        type="number"
+                                        step="0.001"
+                                        min="0.001"
+                                        v-model="row.qty"
+                                        required
+                                        class="w-full rounded-xl border-slate-300 text-xs focus:border-emerald-500 focus:ring-emerald-500"
+                                    />
+                                </div>
+
+                                <div class="sm:col-span-2" v-if="canViewProfit">
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Modal / Satuan</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        v-model="row.cost_price"
+                                        required
+                                        class="w-full rounded-xl border-slate-300 text-xs focus:border-emerald-500 focus:ring-emerald-500"
+                                    />
+                                </div>
+
+                                <div :class="canViewProfit ? 'sm:col-span-3' : 'sm:col-span-5'">
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Harga Jual / Satuan</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        v-model="row.sell_price"
+                                        required
+                                        class="w-full rounded-xl border-slate-300 text-xs focus:border-emerald-500 focus:ring-emerald-500"
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="mt-2.5 flex items-center justify-end gap-4 text-xs">
+                                <span v-if="canViewProfit" class="text-slate-500">
+                                    Untung Baris:
+                                    <b class="text-emerald-600">
+                                        {{ formatRupiah(Math.round((row.sell_price - row.cost_price) * row.qty)) }}
+                                    </b>
+                                </span>
+                                <span class="text-slate-700 font-bold">
+                                    Subtotal: {{ formatRupiah(Math.round(row.sell_price * row.qty)) }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button
+                            type="button"
+                            @click="addItemRow(false)"
+                            class="px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100"
+                        >
+                            + Tambah Barang Master
+                        </button>
+                        <button
+                            type="button"
+                            @click="addItemRow(true)"
+                            class="px-4 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold hover:bg-amber-100"
+                        >
+                            + Tambah Tanpa Stok / Custom
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Metode Pembayaran Detail -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-5">
+                    <h2 class="text-base font-bold text-slate-900">3. Metode Pembayaran & Ringkasan</h2>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button
+                            type="button"
+                            v-for="m in [
+                                { id: 'cash', label: 'Cash / Tunai', desc: 'Lunas di tempat' },
+                                { id: 'transfer', label: 'Transfer / QRIS', desc: 'Lunas via bank' },
+                                { id: 'credit', label: 'Credit / Tempo', desc: 'Jatuh tempo' },
+                                { id: 'kasbon', label: 'Kasbon', desc: 'Bon langganan' },
+                            ]"
+                            :key="m.id"
+                            @click="form.payment_method = m.id"
+                            class="p-3 rounded-xl border text-left transition"
+                            :class="
+                                form.payment_method === m.id
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            "
+                        >
+                            <div class="text-xs font-extrabold">{{ m.label }}</div>
+                            <div class="text-[11px] mt-0.5" :class="form.payment_method === m.id ? 'text-emerald-100' : 'text-slate-400'">
+                                {{ m.desc }}
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Opsi khusus Credit / Kasbon -->
+                    <div v-if="isCreditOrKasbon" class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <div>
+                            <label class="block text-xs font-bold text-amber-900 mb-1">DP / Dibayar Awal (Rp)</label>
+                            <input
+                                type="number"
+                                min="0"
+                                :max="grandTotal"
+                                v-model="form.paid_amount"
+                                class="w-full rounded-xl border-amber-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                                placeholder="0 jika belum bayar"
+                            />
+                            <InputError :message="form.errors.paid_amount" class="mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-900 mb-1">Tanggal Jatuh Tempo</label>
+                            <input
+                                type="date"
+                                v-model="form.due_date"
+                                class="w-full rounded-xl border-amber-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                            />
+                            <InputError :message="form.errors.due_date" class="mt-1" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-amber-900 mb-1">Catatan Pembayaran</label>
+                            <input
+                                type="text"
+                                v-model="form.payment_notes"
+                                placeholder="Misal: bayar minggu depan"
+                                class="w-full rounded-xl border-amber-300 text-sm focus:border-amber-500 focus:ring-amber-500"
+                            />
+                        </div>
+                    </div>
+
+                    <div v-else>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Catatan Pembayaran (Opsional)</label>
+                        <input
+                            type="text"
+                            v-model="form.payment_notes"
+                            placeholder="Misal: transfer BCA a.n. Budi"
+                            class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        />
+                    </div>
+
+                    <!-- Ringkasan Akhir -->
+                    <div class="rounded-2xl bg-slate-900 text-white p-5 grid grid-cols-2 sm:grid-cols-4 gap-4 items-center">
+                        <div>
+                            <div class="text-[11px] text-slate-400 uppercase font-bold">Total Tagihan</div>
+                            <div class="text-xl font-extrabold">{{ formatRupiah(grandTotal) }}</div>
+                        </div>
+                        <div v-if="canViewProfit">
+                            <div class="text-[11px] text-slate-400 uppercase font-bold">Estimasi Untung</div>
+                            <div class="text-lg font-extrabold text-emerald-400">{{ formatRupiah(grandProfit) }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400 uppercase font-bold">Dibayar Awal</div>
+                            <div class="text-lg font-extrabold text-sky-300">{{ formatRupiah(effectivePaid) }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] text-slate-400 uppercase font-bold">Sisa Tagihan</div>
+                            <div class="text-lg font-extrabold" :class="remainingAmount > 0 ? 'text-amber-400' : 'text-emerald-400'">
+                                {{ remainingAmount > 0 ? formatRupiah(remainingAmount) : 'LUNAS' }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-3">
+                        <Link
+                            :href="route('sales.index')"
+                            class="px-5 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                        >
+                            Batal
+                        </Link>
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md shadow-emerald-600/20 disabled:opacity-50"
+                        >
+                            {{ form.processing ? 'Menyimpan...' : isEdit ? 'Simpan Perubahan' : 'Simpan Transaksi' }}
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     </AuthenticatedLayout>
 </template>

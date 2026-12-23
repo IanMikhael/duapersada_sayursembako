@@ -19,12 +19,21 @@ class Sale extends Model
         'total',
         'total_cost',
         'total_profit',
+        'payment_method',
+        'payment_status',
+        'paid_amount',
+        'remaining_amount',
+        'due_date',
+        'payment_notes',
     ];
 
     protected function casts(): array
     {
         return [
             'sold_at' => 'datetime',
+        'due_date' => 'date',
+        'paid_amount' => 'integer',
+        'remaining_amount' => 'integer',
             'total' => 'integer',
             'total_cost' => 'integer',
             'total_profit' => 'integer',
@@ -52,5 +61,10 @@ class Sale extends Model
     public function items()
     {
         return $this->hasMany(SaleItem::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(SalePayment::class)->latest('paid_at');
     }
 }
