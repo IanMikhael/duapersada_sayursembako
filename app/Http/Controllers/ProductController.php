@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\PriceHistory;
 use App\Models\Product;
+use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -106,14 +107,37 @@ class ProductController extends Controller
             $product->update(['track_stock' => true]);
         }
 
+        $before = (float) $product->stock;
         if ($validated['type'] === 'add') {
             $product->increment('stock', $qty);
+            $after = $before + $qty;
+            $moveType = 'in';
+            $moveQty = $qty;
+            $note = 'Restok / Penambahan stok manual';
         } elseif ($validated['type'] === 'subtract') {
-            $newStock = max(0, (float) $product->stock - $qty);
-            $product->update(['stock' => $newStock]);
+            $after = max(0, $before - $qty);
+            $product->update(['stock' => $after]);
+            $moveType = 'out';
+            $moveQty = $before - $after;
+            $note = 'Pengurangan stok manual';
         } else {
-            $product->update(['stock' => $qty]);
+            $after = $qty;
+            $product->update(['stock' => $after]);
+            $moveType = 'adjust';
+            $moveQty = abs($after - $before);
+            $note = 'Penyesuaian / Opname stok';
         }
+
+        StockMovement::create([
+            'product_id' => $product->id,
+            'user_id' => $request->user()->id,
+            'type' => $moveType,
+            'qty' => $moveQty,
+            'stock_before' => $before,
+            'stock_after' => $after,
+            'reference' => 'Manual',
+            'notes' => $note,
+        ]);
 
         return back()->with('success', "Stok {$product->name} berhasil diperbarui.");
     }

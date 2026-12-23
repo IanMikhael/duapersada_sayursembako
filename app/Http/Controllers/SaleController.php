@@ -8,6 +8,7 @@ use App\Models\PriceHistory;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalePayment;
+use App\Models\StockMovement;
 use App\Models\Setting;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -255,7 +256,18 @@ class SaleController extends Controller
                 if (!$oldItem->is_custom && $oldItem->product_id) {
                     $oldProd = Product::find($oldItem->product_id);
                     if ($oldProd && $oldProd->track_stock) {
+                        $before = (float) $oldProd->stock;
                         $oldProd->increment('stock', (float) $oldItem->qty);
+                        StockMovement::create([
+                            'product_id' => $oldProd->id,
+                            'user_id' => auth()->id(),
+                            'type' => 'in',
+                            'qty' => (float) $oldItem->qty,
+                            'stock_before' => $before,
+                            'stock_after' => $before + (float) $oldItem->qty,
+                            'reference' => $sale->invoice_no,
+                            'notes' => 'Pengembalian stok (edit/hapus transaksi)',
+                        ]);
                     }
                 }
             }
@@ -327,7 +339,18 @@ class SaleController extends Controller
                 if (!$oldItem->is_custom && $oldItem->product_id) {
                     $oldProd = Product::find($oldItem->product_id);
                     if ($oldProd && $oldProd->track_stock) {
+                        $before = (float) $oldProd->stock;
                         $oldProd->increment('stock', (float) $oldItem->qty);
+                        StockMovement::create([
+                            'product_id' => $oldProd->id,
+                            'user_id' => auth()->id(),
+                            'type' => 'in',
+                            'qty' => (float) $oldItem->qty,
+                            'stock_before' => $before,
+                            'stock_after' => $before + (float) $oldItem->qty,
+                            'reference' => $sale->invoice_no,
+                            'notes' => 'Pengembalian stok (edit/hapus transaksi)',
+                        ]);
                     }
                 }
             }
@@ -378,7 +401,18 @@ class SaleController extends Controller
             } else {
                 $product = Product::findOrFail($item['product_id']);
                 if ($product->track_stock) {
+                    $before = (float) $product->stock;
                     $product->decrement('stock', $qty);
+                    StockMovement::create([
+                        'product_id' => $product->id,
+                        'user_id' => $userId,
+                        'type' => 'out',
+                        'qty' => $qty,
+                        'stock_before' => $before,
+                        'stock_after' => $before - $qty,
+                        'reference' => $sale->invoice_no,
+                        'notes' => 'Penjualan transaksi',
+                    ]);
                 }
                 $sale->items()->create([
                     'product_id' => $product->id,
