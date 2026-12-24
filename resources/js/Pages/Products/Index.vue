@@ -1,4 +1,5 @@
 <script setup>
+import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
@@ -148,10 +149,7 @@ const submitCategory = () => {
 
                 <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col sm:flex-row gap-3">
                     <input v-model="search" type="text" placeholder="Cari nama sayur atau sembako..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
-                    <select v-model="categoryId" class="w-full sm:w-52 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">
-                        <option value="">Semua Kategori</option>
-                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-                    </select>
+                    <div class="w-full sm:w-52"><CustomSelectModal v-model="categoryId" :options="[{ value: '', label: 'Semua Kategori' }, ...categories.map(cat => ({ value: cat.id, label: cat.name }))]" placeholder="Semua Kategori" title="Pilih Kategori Barang" search-placeholder="Cari kategori..." /></div>
                 </div>
 
                 <div class="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-x-auto">
@@ -221,12 +219,8 @@ const submitCategory = () => {
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                                    <button @click="openHistory(item)" class="text-sky-600 hover:text-sky-800 text-xs font-medium">
-                                        Riwayat Harga
-                                    </button>
-                                    <button @click="openEdit(item)" class="text-emerald-600 hover:text-emerald-800 font-medium">
-                                        Ubah
-                                    </button>
+                                    <button type="button" @click="openHistory(item)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 hover:border-sky-600 text-xs font-bold transition active:scale-95 mr-1.5">Riwayat Harga</button>
+                                    <button type="button" @click="openEdit(item)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition active:scale-95">Ubah</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -235,7 +229,7 @@ const submitCategory = () => {
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-800">
                     {{ editingProduct ? 'Ubah Barang & Harga' : 'Tambah Barang Baru' }}
@@ -303,7 +297,7 @@ const submitCategory = () => {
             </div>
         </div>
 
-        <div v-if="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-800">Tambah Kategori Baru</h3>
                 <form @submit.prevent="submitCategory" class="space-y-4">
@@ -320,7 +314,7 @@ const submitCategory = () => {
             </div>
         </div>
 
-        <div v-if="showHistoryModal && selectedHistoryProduct" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showHistoryModal && selectedHistoryProduct" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
                 <div class="flex items-center justify-between">
                     <h3 class="text-lg font-bold text-slate-800">Riwayat Harga: {{ selectedHistoryProduct.name }}</h3>
@@ -337,7 +331,7 @@ const submitCategory = () => {
             </div>
         </div>
             <!-- Modal Atur Stok Cepat -->
-        <div v-if="showStockModal && stockProduct" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showStockModal && stockProduct" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl w-full max-w-sm shadow-xl overflow-hidden">
                 <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                     <div>

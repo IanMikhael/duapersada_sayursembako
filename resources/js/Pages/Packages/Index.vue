@@ -1,4 +1,5 @@
 <script setup>
+import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
@@ -155,7 +156,7 @@ const deletePackage = (pkg) => {
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-slate-800">
                     {{ editingPackage ? 'Ubah Paket Penjualan' : 'Buat Paket Penjualan Baru' }}
@@ -184,10 +185,7 @@ const deletePackage = (pkg) => {
                         <div v-for="(item, idx) in form.items" :key="idx" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                             <div class="sm:col-span-5">
                                 <label class="block text-[11px] text-slate-500 mb-1">Barang</label>
-                                <select v-model="item.product_id" required class="w-full rounded-xl border-slate-300 text-xs">
-                                    <option value="" disabled>-- Pilih Barang --</option>
-                                    <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} ({{ p.unit }})</option>
-                                </select>
+                                <CustomSelectModal v-model="item.product_id" :options="products.map(p => ({ value: p.id, label: p.name, sublabel: 'Satuan: ' + p.unit, badge: p.sell_price ? 'Rp ' + Number(p.sell_price).toLocaleString('id-ID') : '' }))" placeholder="-- Pilih Barang --" title="Pilih Barang untuk Paket" search-placeholder="Cari nama barang..." />
                             </div>
                             <div class="sm:col-span-3">
                                 <label class="block text-[11px] text-slate-500 mb-1">

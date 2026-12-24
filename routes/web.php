@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/products', [ProductController::class, 'store'])->name('products.store');
         Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
+        Route::post('/products/{product}/adjust-stock', [ProductController::class, 'adjustStock'])->name('products.adjust-stock');
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
 
         Route::get('/packages', [PackageController::class, 'index'])->name('packages.index');
@@ -62,6 +63,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/packages/{package}', [PackageController::class, 'destroy'])->name('packages.destroy');
 
         Route::get('/stock-movements', [StockMovementController::class, 'index'])->name('stock-movements.index');
+        Route::get('/stock-adjustments', [StockMovementController::class, 'adjustments'])->name('stock-adjustments.index');
+        Route::post('/stock-adjustments', [StockMovementController::class, 'storeAdjustment'])->name('stock-adjustments.store');
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/export/pdf', [ReportController::class, 'exportPdf'])->name('reports.export.pdf');
         Route::get('/reports/export/excel', [ReportController::class, 'exportExcel'])->name('reports.export.excel');

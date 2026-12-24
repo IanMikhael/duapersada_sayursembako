@@ -1,4 +1,6 @@
 <script setup>
+import CustomDatePicker from '@/Components/CustomDatePicker.vue';
+import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
@@ -175,32 +177,11 @@ const submitPayment = () => {
                     v-model="search"
                     type="text"
                     placeholder="Cari no. nota atau client..."
-                    class="flex-1 min-w-[200px] rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                    class="w-full sm:flex-1 sm:min-w-[200px] rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
                 />
-                <input
-                    v-model="date"
-                    type="date"
-                    class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                />
-                <select
-                    v-model="paymentMethod"
-                    class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                >
-                    <option value="">Semua Metode</option>
-                    <option value="cash">Cash</option>
-                    <option value="transfer">Transfer</option>
-                    <option value="credit">Tempo</option>
-                    <option value="kasbon">Kasbon</option>
-                </select>
-                <select
-                    v-model="paymentStatus"
-                    class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="paid">Lunas</option>
-                    <option value="partial">Sebagian</option>
-                    <option value="unpaid">Belum Lunas</option>
-                </select>
+                <div class="w-full sm:w-44"><CustomDatePicker v-model="date" placeholder="Semua Tanggal" label="Filter Tanggal Transaksi" /></div>
+                <div class="w-full sm:w-44"><CustomSelectModal v-model="paymentMethod" :options="[{value: '', label: 'Semua Metode'}, {value: 'cash', label: 'Cash'}, {value: 'transfer', label: 'Transfer'}, {value: 'credit', label: 'Tempo'}, {value: 'kasbon', label: 'Kasbon'}]" placeholder="Semua Metode" title="Pilih Metode Bayar" /></div>
+                <div class="w-full sm:w-44"><CustomSelectModal v-model="paymentStatus" :options="[{value: '', label: 'Semua Status'}, {value: 'paid', label: 'Lunas'}, {value: 'partial', label: 'Sebagian'}, {value: 'unpaid', label: 'Belum Lunas'}]" placeholder="Semua Status" title="Pilih Status Bayar" /></div>
                 <button
                     v-if="hasActiveFilter"
                     type="button"
@@ -320,7 +301,7 @@ const submitPayment = () => {
         </div>
 
         <!-- Modal Cicilan / Pelunasan -->
-        <div v-if="showPaymentModal && activeSale" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div v-if="showPaymentModal && activeSale" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
                 <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                     <div>

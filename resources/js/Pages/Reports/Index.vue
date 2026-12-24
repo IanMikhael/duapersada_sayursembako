@@ -1,4 +1,5 @@
 <script setup>
+import CustomDatePicker from '@/Components/CustomDatePicker.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
@@ -102,11 +103,11 @@ const formatRupiah = (val) => {
                     <div class="flex flex-wrap items-end gap-3 pt-2 border-t border-slate-100">
                         <div>
                             <label class="block text-[11px] font-medium text-slate-500">Dari Tanggal</label>
-                            <input v-model="startDate" type="date" class="mt-1 rounded-xl border-slate-300 text-xs" />
+                            <div class="mt-1 w-40 sm:w-44"><CustomDatePicker v-model="startDate" placeholder="Dari Tanggal" label="Pilih Tanggal Awal" /></div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-medium text-slate-500">Sampai Tanggal</label>
-                            <input v-model="endDate" type="date" class="mt-1 rounded-xl border-slate-300 text-xs" />
+                            <div class="mt-1 w-40 sm:w-44"><CustomDatePicker v-model="endDate" placeholder="Sampai Tanggal" label="Pilih Tanggal Akhir" /></div>
                         </div>
                         <button @click="applyCustomRange" class="px-4 py-2 bg-slate-800 text-white text-xs font-semibold rounded-xl hover:bg-slate-700">
                             Terapkan Rentang

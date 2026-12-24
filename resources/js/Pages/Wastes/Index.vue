@@ -1,4 +1,7 @@
 <script setup>
+import CustomDatePicker from '@/Components/CustomDatePicker.vue';
+import CustomDateTimePicker from '@/Components/CustomDateTimePicker.vue';
+import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { ref, watch, computed } from 'vue';
@@ -97,7 +100,7 @@ const deleteWaste = (item) => {
 
                 <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col sm:flex-row gap-3">
                     <input v-model="search" type="text" placeholder="Cari nama barang atau catatan..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm" />
-                    <input v-model="date" type="date" class="w-full sm:w-48 rounded-xl border-slate-300 text-sm" />
+                    <div class="w-full sm:w-48"><CustomDatePicker v-model="date" placeholder="Semua Tanggal" label="Filter Tanggal Rusak/Susut" /></div>
                     <button v-if="search || date" @click="search = ''; date = ''" class="text-xs text-slate-500 hover:text-slate-800 px-2">Reset</button>
                 </div>
 
@@ -139,22 +142,19 @@ const deleteWaste = (item) => {
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-800">Input Barang Rusak</h3>
 
                 <form @submit.prevent="submit" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700">Tanggal & Jam</label>
-                        <input v-model="form.wasted_at" type="datetime-local" required class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+                        <div class="mt-1"><CustomDateTimePicker v-model="form.wasted_at" label="Tanggal & Jam Rusak/Susut" /></div>
                     </div>
 
                     <div>
                         <label class="block text-sm font-medium text-slate-700">Pilih Barang</label>
-                        <select v-model="form.product_id" @change="onProductChange" required class="mt-1 w-full rounded-xl border-slate-300 text-sm">
-                            <option value="" disabled>-- Pilih Sayur / Sembako --</option>
-                            <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }} ({{ p.unit }})</option>
-                        </select>
+                        <div class="mt-1"><CustomSelectModal v-model="form.product_id" :options="products.map(p => ({ value: p.id, label: p.name, sublabel: 'Satuan: ' + p.unit }))" placeholder="-- Pilih Sayur / Sembako --" title="Pilih Barang Rusak / Susut" search-placeholder="Cari nama barang..." @change="onProductChange" /></div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">

@@ -14,8 +14,21 @@
         @routes
         @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
+            <link rel="manifest" href="/manifest.json">
+        <meta name="theme-color" content="#047857">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="Dua Persada">
+        <link rel="apple-touch-icon" href="/icons/icon-192.png">
     </head>
     <body class="font-sans antialiased">
         @inertia
+            <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/sw.js').catch(() => {});
+                });
+            }
+        </script>
     </body>
 </html>

@@ -1,4 +1,6 @@
 <script setup>
+import CustomDateTimePicker from '@/Components/CustomDateTimePicker.vue';
+import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -160,11 +162,11 @@ const submit = () => {
     <Head :title="isEdit ? 'Edit Transaksi Penjualan' : 'Catat Transaksi Penjualan'" />
 
     <AuthenticatedLayout>
-        <div class="max-w-5xl mx-auto space-y-6">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-safe space-y-5 sm:space-y-6">
             <!-- Header -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-extrabold text-slate-900">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
                         {{ isEdit ? `Edit Transaksi ${sale.invoice_no}` : 'Catat Penjualan Baru' }}
                     </h1>
                     <p class="text-sm text-slate-500 mt-0.5">
@@ -173,7 +175,7 @@ const submit = () => {
                 </div>
                 <Link
                     :href="route('sales.index')"
-                    class="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 shrink-0"
                 >
                     ← Kembali ke Daftar
                 </Link>
@@ -189,12 +191,7 @@ const submit = () => {
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                                 Tanggal & Jam Transaksi
                             </label>
-                            <input
-                                type="datetime-local"
-                                v-model="form.sold_at"
-                                required
-                                class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                            />
+                            <CustomDateTimePicker v-model="form.sold_at" label="Tanggal & Jam Transaksi" />
                             <InputError :message="form.errors.sold_at" class="mt-1" />
                         </div>
 
@@ -227,16 +224,7 @@ const submit = () => {
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                             Pilih Client / Pembeli
                         </label>
-                        <select
-                            v-model="form.client_id"
-                            required
-                            class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                        >
-                            <option value="">-- Pilih Client --</option>
-                            <option v-for="c in clients" :key="c.id" :value="c.id">
-                                {{ c.name }} {{ c.phone ? `(${c.phone})` : '' }}
-                            </option>
-                        </select>
+                        <CustomSelectModal v-model="form.client_id" :options="clients.map(cl => ({ value: cl.id, label: cl.name, sublabel: cl.phone || '-' }))" placeholder="-- Pilih Client --" title="Pilih Client / Pembeli" search-placeholder="Cari nama atau no. HP client..." />
                         <InputError :message="form.errors.client_id" class="mt-1" />
                     </div>
 
@@ -325,17 +313,7 @@ const submit = () => {
                                 <!-- Jika Master Barang -->
                                 <div v-if="!row.is_custom" class="sm:col-span-5">
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Pilih Master Barang</label>
-                                    <select
-                                        v-model="row.product_id"
-                                        @change="onSelectProduct(row)"
-                                        required
-                                        class="w-full rounded-xl border-slate-300 text-xs focus:border-emerald-500 focus:ring-emerald-500"
-                                    >
-                                        <option value="">-- Pilih Barang --</option>
-                                        <option v-for="p in products" :key="p.id" :value="p.id">
-                                            {{ p.name }} ({{ p.unit }}) - {{ formatRupiah(p.sell_price) }}
-                                        </option>
-                                    </select>
+                                    <CustomSelectModal v-model="row.product_id" :options="products.map(p => ({ value: p.id, label: p.name, sublabel: 'Satuan: ' + p.unit, badge: 'Rp ' + Number(p.sell_price).toLocaleString('id-ID') }))" placeholder="-- Pilih Barang --" title="Pilih Master Barang" @change="onSelectProduct(row)" />
                                     <InputError :message="form.errors[`items.${idx}.product_id`]" class="mt-1" />
                                 </div>
 

@@ -113,9 +113,7 @@ const submit = () => {
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-right">
-                                    <button @click="openEdit(user)" class="text-emerald-600 hover:text-emerald-800 font-medium">
-                                        Ubah
-                                    </button>
+                                    <button @click="openEdit(user)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition active:scale-95 shadow-xs"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>Ubah</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -124,7 +122,7 @@ const submit = () => {
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
                 <h3 class="text-lg font-bold text-slate-800">
                     {{ editingUser ? 'Ubah Data User' : 'Tambah User Baru' }}

@@ -1,4 +1,6 @@
 <script setup>
+import CustomDatePicker from '@/Components/CustomDatePicker.vue';
+import CustomMultiSelectModal from '@/Components/CustomMultiSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
@@ -10,8 +12,8 @@ const props = defineProps({
     summary: { type: Object, default: () => ({ total_in: 0, total_out: 0, total_adjust: 0 }) },
 });
 
-const productId = ref(props.filters.product_id || '');
-const type = ref(props.filters.type || '');
+const productIds = ref(Array.isArray(props.filters.product_ids) ? props.filters.product_ids : []);
+const types = ref(Array.isArray(props.filters.types) ? props.filters.types : []);
 const dateFrom = ref(props.filters.date_from || '');
 const dateTo = ref(props.filters.date_to || '');
 
@@ -19,8 +21,8 @@ const applyFilters = () => {
     router.get(
         route('stock-movements.index'),
         {
-            product_id: productId.value || undefined,
-            type: type.value || undefined,
+            product_ids: productIds.value.length ? productIds.value : undefined,
+            types: types.value.length ? types.value : undefined,
             date_from: dateFrom.value || undefined,
             date_to: dateTo.value || undefined,
         },
@@ -28,13 +30,13 @@ const applyFilters = () => {
     );
 };
 
-watch([productId, type, dateFrom, dateTo], applyFilters);
+watch([productIds, types, dateFrom, dateTo], applyFilters, { deep: true });
 
-const hasActiveFilter = computed(() => !!(productId.value || type.value || dateFrom.value || dateTo.value));
+const hasActiveFilter = computed(() => !!(productIds.value.length || types.value.length || dateFrom.value || dateTo.value));
 
 const resetFilters = () => {
-    productId.value = '';
-    type.value = '';
+    productIds.value = [];
+    types.value = [];
     dateFrom.value = '';
     dateTo.value = '';
     applyFilters();
@@ -95,18 +97,10 @@ const typeBadge = (t) => {
 
             <!-- Filter Simpel -->
             <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row flex-wrap gap-3">
-                <select v-model="productId" class="flex-1 min-w-[180px] rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">
-                    <option value="">Semua Barang</option>
-                    <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
-                </select>
-                <select v-model="type" class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500">
-                    <option value="">Semua Jenis</option>
-                    <option value="in">Masuk</option>
-                    <option value="out">Keluar</option>
-                    <option value="adjust">Penyesuaian</option>
-                </select>
-                <input v-model="dateFrom" type="date" class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
-                <input v-model="dateTo" type="date" class="rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                <div class="w-full sm:flex-1 sm:min-w-[180px]"><CustomMultiSelectModal v-model="productIds" :options="products.map(p => ({ value: p.id, label: p.name, sublabel: 'Satuan: ' + p.unit }))" placeholder="Semua Barang" title="Pilih Barang" search-placeholder="Cari nama barang..." /></div>
+                <div class="w-full sm:w-48"><CustomMultiSelectModal v-model="types" :options="[{ value: 'in', label: 'Masuk' }, { value: 'out', label: 'Keluar' }, { value: 'adjust', label: 'Penyesuaian' }]" placeholder="Semua Jenis" title="Pilih Jenis Pergerakan" :show-search="false" /></div>
+                <div class="w-full sm:w-40"><CustomDatePicker v-model="dateFrom" placeholder="Dari Tanggal" label="Tanggal Awal" /></div>
+                <div class="w-full sm:w-40"><CustomDatePicker v-model="dateTo" placeholder="Sampai Tanggal" label="Tanggal Akhir" /></div>
                 <button
                     v-if="hasActiveFilter"
                     type="button"

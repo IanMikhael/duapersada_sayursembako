@@ -107,7 +107,14 @@ const submit = () => {
                                 </span>
                                 <span v-else class="text-slate-400 italic">Belum punya akun login</span>
                             </div>
-                            <button @click="openEdit(client)" class="text-emerald-600 hover:text-emerald-800 font-semibold">
+                            <button
+                                type="button"
+                                @click="openEdit(client)"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold transition active:scale-95 shrink-0"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                </svg>
                                 Ubah
                             </button>
                         </div>
@@ -116,7 +123,7 @@ const submit = () => {
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
                 <h3 class="text-lg font-bold text-slate-800">
                     {{ editingClient ? 'Ubah Data Client' : 'Tambah Client Baru' }}

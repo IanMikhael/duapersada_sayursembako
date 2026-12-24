@@ -1,4 +1,6 @@
 <script setup>
+import CustomDatePicker from '@/Components/CustomDatePicker.vue';
+import CustomMultiSelectModal from '@/Components/CustomMultiSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
@@ -10,19 +12,19 @@ const props = defineProps({
     filters: Object,
 });
 
-const logName = ref(props.filters.log_name || '');
-const event = ref(props.filters.event || '');
-const causerId = ref(props.filters.causer_id || '');
+const logNamesSelected = ref(Array.isArray(props.filters.log_names) ? props.filters.log_names : []);
+const eventsSelected = ref(Array.isArray(props.filters.events) ? props.filters.events : []);
+const causerIdsSelected = ref(Array.isArray(props.filters.causer_ids) ? props.filters.causer_ids : []);
 const date = ref(props.filters.date || '');
 
-watch([logName, event, causerId, date], () => {
+watch([logNamesSelected, eventsSelected, causerIdsSelected, date], () => {
     router.get(route('audit-logs.index'), {
-        log_name: logName.value,
-        event: event.value,
-        causer_id: causerId.value,
-        date: date.value,
+        log_names: logNamesSelected.value.length ? logNamesSelected.value : undefined,
+        events: eventsSelected.value.length ? eventsSelected.value : undefined,
+        causer_ids: causerIdsSelected.value.length ? causerIdsSelected.value : undefined,
+        date: date.value || undefined,
     }, { preserveState: true, replace: true });
-});
+}, { deep: true });
 
 const eventBadge = (ev) => {
     if (ev === 'created') return { label: 'Tambah Data', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
@@ -59,26 +61,15 @@ const formatProps = (obj) => {
         <div class="py-6">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-4">
                 <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                    <select v-model="logName" class="rounded-xl border-slate-300 text-sm">
-                        <option value="">Semua Modul Data</option>
-                        <option v-for="m in logNames" :key="m" :value="m">{{ m }}</option>
-                    </select>
+                    <CustomMultiSelectModal v-model="logNamesSelected" :options="logNames.map(m => ({ value: m, label: m }))" placeholder="Semua Modul Data" title="Pilih Modul Data" :show-search="false" />
 
-                    <select v-model="event" class="rounded-xl border-slate-300 text-sm">
-                        <option value="">Semua Jenis Aksi</option>
-                        <option value="created">Tambah Data (Created)</option>
-                        <option value="updated">Ubah Data (Updated)</option>
-                        <option value="deleted">Hapus Data (Deleted)</option>
-                    </select>
+                    <CustomMultiSelectModal v-model="eventsSelected" :options="[{ value: 'created', label: 'Tambah Data (Created)' }, { value: 'updated', label: 'Ubah Data (Updated)' }, { value: 'deleted', label: 'Hapus Data (Deleted)' }]" placeholder="Semua Jenis Aksi" title="Pilih Jenis Aksi" :show-search="false" />
 
-                    <select v-model="causerId" class="rounded-xl border-slate-300 text-sm">
-                        <option value="">Semua User</option>
-                        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }} (@{{ u.username }})</option>
-                    </select>
+                    <CustomMultiSelectModal v-model="causerIdsSelected" :options="users.map(u => ({ value: u.id, label: u.name, sublabel: '@' + u.username }))" placeholder="Semua User" title="Pilih User" search-placeholder="Cari nama atau username..." />
 
-                    <input v-model="date" type="date" class="rounded-xl border-slate-300 text-sm" />
+                    <CustomDatePicker v-model="date" placeholder="Pilih Tanggal" label="Tanggal Aktivitas" />
 
-                    <button @click="logName = ''; event = ''; causerId = ''; date = ''" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
+                    <button @click="logNamesSelected = []; eventsSelected = []; causerIdsSelected = []; date = ''" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">
                         Reset Filter
                     </button>
                 </div>
