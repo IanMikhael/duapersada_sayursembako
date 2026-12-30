@@ -1,4 +1,5 @@
 <script setup>
+import PageLoader from '@/Components/PageLoader.vue';
 import { ref, computed, onMounted } from 'vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
@@ -166,6 +167,7 @@ const menuSections = computed(() => {
 </script>
 
 <template>
+    <PageLoader />
     <div class="min-h-screen bg-[#f3f6f4] text-slate-800">
         <!-- Backdrop Mobile -->
         <div
