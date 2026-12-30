@@ -29,6 +29,8 @@ class HandleInertiaRequests extends Middleware
                     'avatar_url' => $user->avatar_url,
                     'is_active' => $user->is_active,
                     'roles' => $user->getRoleNames(),
+                    'is_super_admin' => $user->isSuperAdmin(),
+                    'allowed_pages' => $user->isSuperAdmin() ? ['*'] : ($user->allowed_pages ?? []),
                 ] : null,
             ],
             'settings' => Setting::getAllCached(),

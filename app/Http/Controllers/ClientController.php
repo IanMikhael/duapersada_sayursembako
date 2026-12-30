@@ -22,7 +22,7 @@ class ClientController extends Controller
                   ->orWhere('phone', 'like', "%{$s}%");
             })
             ->latest()
-            ->paginate(12)
+            ->paginate($request->input('per_page') === 'all' ? 100000 : (in_array((int) $request->input('per_page', 10), [10, 25, 50, 100], true) ? (int) $request->input('per_page', 10) : 10))
             ->withQueryString();
 
         return Inertia::render('Clients/Index', [

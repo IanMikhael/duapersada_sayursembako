@@ -29,7 +29,7 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt([
-            'username' => Str::lower(trim($this->username)),
+            'username' => trim($this->username),
             'password' => $this->password,
             'is_active' => true,
         ], $this->boolean('remember'))) {

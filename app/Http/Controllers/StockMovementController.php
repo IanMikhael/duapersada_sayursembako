@@ -11,7 +11,7 @@ class StockMovementController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']) || $request->user()->canAccessPage('stock-movements') || $request->user()->canAccessPage('stock-adjustments'), 403);
 
         $productIds = array_values(array_filter((array) $request->input('product_ids', [])));
         if (empty($productIds) && $request->filled('product_id')) {
@@ -30,7 +30,7 @@ class StockMovementController extends Controller
             ->when($request->date_to, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
             ->latest('id');
 
-        $movements = $query->paginate(20)->withQueryString();
+        $movements = $query->paginate($request->input('per_page') === 'all' ? 100000 : (in_array((int) $request->input('per_page', 10), [10, 25, 50, 100], true) ? (int) $request->input('per_page', 10) : 10))->withQueryString();
 
         $summaryQuery = StockMovement::query()
             ->when(!empty($productIds), fn ($q) => $q->whereIn('product_id', $productIds))
@@ -56,7 +56,7 @@ class StockMovementController extends Controller
 
     public function adjustments(Request $request)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']) || $request->user()->canAccessPage('stock-movements') || $request->user()->canAccessPage('stock-adjustments'), 403);
 
         $recent = StockMovement::with(['product', 'user'])
             ->where('reference', 'Manual')
@@ -72,7 +72,7 @@ class StockMovementController extends Controller
 
     public function storeAdjustment(Request $request)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']) || $request->user()->canAccessPage('stock-movements') || $request->user()->canAccessPage('stock-adjustments'), 403);
 
         $validated = $request->validate([
             'product_id' => ['required', 'exists:products,id'],

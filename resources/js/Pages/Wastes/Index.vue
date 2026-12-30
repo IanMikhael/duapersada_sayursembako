@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import CustomDatePicker from '@/Components/CustomDatePicker.vue';
 import CustomDateTimePicker from '@/Components/CustomDateTimePicker.vue';
 import CustomSelectModal from '@/Components/CustomSelectModal.vue';
@@ -18,12 +19,14 @@ const search = ref(props.filters.search || '');
 const date = ref(props.filters.date || '');
 const showModal = ref(false);
 
-watch([search, date], () => {
+const applyFilters = () => {
     router.get(route('wastes.index'), {
         search: search.value,
         date: date.value,
     }, { preserveState: true, replace: true });
-});
+};
+
+watch(date, applyFilters);
 
 const form = useForm({
     product_id: '',
@@ -99,7 +102,10 @@ const deleteWaste = (item) => {
                 </div>
 
                 <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col sm:flex-row gap-3">
-                    <input v-model="search" type="text" placeholder="Cari nama barang atau catatan..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm" />
+                    <form @submit.prevent="applyFilters" class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input v-model="search" type="text" placeholder="Cari nama barang atau catatan..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-xs shrink-0">Cari</button>
+                    </form>
                     <div class="w-full sm:w-48"><CustomDatePicker v-model="date" placeholder="Semua Tanggal" label="Filter Tanggal Rusak/Susut" /></div>
                     <button v-if="search || date" @click="search = ''; date = ''" class="text-xs text-slate-500 hover:text-slate-800 px-2">Reset</button>
                 </div>
@@ -139,6 +145,8 @@ const deleteWaste = (item) => {
                         </tbody>
                     </table>
                 </div>
+
+                <Pagination :paginator="wastes" />
             </div>
         </div>
 

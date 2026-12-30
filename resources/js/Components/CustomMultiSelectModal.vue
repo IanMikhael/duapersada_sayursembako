@@ -92,7 +92,7 @@ const apply = () => {
         <!-- Modal Tepat di Tengah Layar -->
         <div
             v-if="isOpen"
-            class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+            class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
             @click.self="isOpen = false"
         >
             <div class="w-full max-w-md max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">

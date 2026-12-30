@@ -12,7 +12,7 @@ class WasteController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $canViewCost = $user->hasAnyRole(['Admin', 'Owner']);
+        $canViewCost = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner']);
 
         $wastes = Waste::with(['product.category', 'user'])
             ->when($request->search, function ($q, $s) {
@@ -22,7 +22,7 @@ class WasteController extends Controller
             ->when($request->date, fn ($q, $d) => $q->whereDate('wasted_at', $d))
             ->latest('wasted_at')
             ->latest('id')
-            ->paginate(12)
+            ->paginate($request->input('per_page') === 'all' ? 100000 : (in_array((int) $request->input('per_page', 10), [10, 25, 50, 100], true) ? (int) $request->input('per_page', 10) : 10))
             ->withQueryString()
             ->through(function ($waste) use ($canViewCost) {
                 if (!$canViewCost) {
@@ -61,7 +61,7 @@ class WasteController extends Controller
         ]);
 
         $product = Product::findOrFail($validated['product_id']);
-        $costPrice = ($request->user()->hasAnyRole(['Admin', 'Owner']) && isset($validated['cost_price']))
+        $costPrice = (($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner'])) && isset($validated['cost_price']))
             ? (int) $validated['cost_price']
             : (int) $product->cost_price;
 
@@ -82,7 +82,7 @@ class WasteController extends Controller
 
     public function destroy(Request $request, Waste $waste)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner']), 403);
         $waste->delete();
 
         return back()->with('success', 'Catatan barang rusak dihapus.');

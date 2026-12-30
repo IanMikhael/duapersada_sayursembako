@@ -83,7 +83,7 @@ class DashboardController extends Controller
                 'total_omzet' => (int) $r->total_omzet,
             ]);
 
-        $canViewProfit = in_array($role, ['Admin', 'Owner']);
+        $canViewProfit = in_array($role, ['Super Admin', 'Admin', 'Owner']) || $user->isSuperAdmin();
 
         return Inertia::render('Dashboard', [
             'role' => $role,

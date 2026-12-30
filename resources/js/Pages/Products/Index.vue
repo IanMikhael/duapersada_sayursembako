@@ -1,12 +1,15 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     products: Object,
     categories: Array,
+    units: Array,
+    unitList: Array,
     filters: Object,
 });
 
@@ -14,6 +17,7 @@ const search = ref(props.filters.search || '');
 const categoryId = ref(props.filters.category_id || '');
 const showModal = ref(false);
 const showCategoryModal = ref(false);
+const showUnitModal = ref(false);
 const showHistoryModal = ref(false);
 const showStockModal = ref(false);
 const stockProduct = ref(null);
@@ -44,9 +48,9 @@ const applyFilter = () => {
     }, { preserveState: true, replace: true });
 };
 
-watch([search, categoryId], applyFilter);
+watch(categoryId, applyFilter);
 
-const units = ['kg', 'ikat', 'pcs', 'liter', 'pack'];
+const units = computed(() => props.units || ['kg', 'ikat', 'liter']);
 
 const form = useForm({
     category_id: '',
@@ -63,6 +67,20 @@ const categoryForm = useForm({
     name: '',
 });
 
+const editingCategoryId = ref(null);
+const editCategoryForm = useForm({
+    name: '',
+});
+
+const unitForm = useForm({
+    name: '',
+});
+
+const editingUnitId = ref(null);
+const editUnitForm = useForm({
+    name: '',
+});
+
 const formatRupiah = (val) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val || 0);
 };
@@ -72,7 +90,7 @@ const openCreate = () => {
     form.reset();
     form.clearErrors();
     form.category_id = props.categories[0]?.id || '';
-    form.unit = 'kg';
+    form.unit = units.value[0] || 'kg';
     form.is_active = true;
     form.track_stock = false;
     form.stock = 0;
@@ -112,11 +130,80 @@ const submit = () => {
 
 const submitCategory = () => {
     categoryForm.post(route('categories.store'), {
+        preserveScroll: true,
         onSuccess: () => {
             categoryForm.reset();
-            showCategoryModal.value = false;
         },
     });
+};
+
+const startEditCategory = (cat) => {
+    editingCategoryId.value = cat.id;
+    editCategoryForm.clearErrors();
+    editCategoryForm.name = cat.name;
+};
+
+const cancelEditCategory = () => {
+    editingCategoryId.value = null;
+    editCategoryForm.reset();
+    editCategoryForm.clearErrors();
+};
+
+const submitEditCategory = (cat) => {
+    editCategoryForm.put(route('categories.update', cat.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingCategoryId.value = null;
+            editCategoryForm.reset();
+        },
+    });
+};
+
+const deleteCategory = (cat) => {
+    if (confirm(`Hapus kategori "${cat.name}"?`)) {
+        router.delete(route('categories.destroy', cat.id), {
+            preserveScroll: true,
+        });
+    }
+};
+
+const submitUnit = () => {
+    unitForm.post(route('units.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            unitForm.reset();
+        },
+    });
+};
+
+const startEditUnit = (unit) => {
+    editingUnitId.value = unit.id;
+    editUnitForm.clearErrors();
+    editUnitForm.name = unit.name;
+};
+
+const cancelEditUnit = () => {
+    editingUnitId.value = null;
+    editUnitForm.reset();
+    editUnitForm.clearErrors();
+};
+
+const submitEditUnit = (unit) => {
+    editUnitForm.put(route('units.update', unit.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingUnitId.value = null;
+            editUnitForm.reset();
+        },
+    });
+};
+
+const deleteUnit = (unit) => {
+    if (confirm(`Hapus satuan "${unit.name}"?`)) {
+        router.delete(route('units.destroy', unit.id), {
+            preserveScroll: true,
+        });
+    }
 };
 </script>
 
@@ -132,7 +219,10 @@ const submitCategory = () => {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button @click="showCategoryModal = true" class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50">
-                        + Kategori
+                        Kelola Kategori
+                    </button>
+                    <button @click="showUnitModal = true" class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 text-sm font-medium rounded-xl hover:bg-slate-50">
+                        Kelola Satuan
                     </button>
                     <button @click="openCreate" class="px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 shadow-xs">
                         + Tambah Barang
@@ -148,7 +238,10 @@ const submitCategory = () => {
                 </div>
 
                 <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col sm:flex-row gap-3">
-                    <input v-model="search" type="text" placeholder="Cari nama sayur atau sembako..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                    <form @submit.prevent="applyFilter" class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input v-model="search" type="text" placeholder="Cari nama sayur atau sembako..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-xs shrink-0">Cari</button>
+                    </form>
                     <div class="w-full sm:w-52"><CustomSelectModal v-model="categoryId" :options="[{ value: '', label: 'Semua Kategori' }, ...categories.map(cat => ({ value: cat.id, label: cat.name }))]" placeholder="Semua Kategori" title="Pilih Kategori Barang" search-placeholder="Cari kategori..." /></div>
                 </div>
 
@@ -226,6 +319,8 @@ const submitCategory = () => {
                         </tbody>
                     </table>
                 </div>
+
+                <Pagination :paginator="products" />
             </div>
         </div>
 
@@ -297,20 +392,79 @@ const submitCategory = () => {
             </div>
         </div>
 
+        <!-- Modal Kelola Kategori Dinamis -->
         <div v-if="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
-            <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-                <h3 class="text-lg font-bold text-slate-800">Tambah Kategori Baru</h3>
-                <form @submit.prevent="submitCategory" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700">Nama Kategori</label>
-                        <input v-model="categoryForm.name" type="text" required placeholder="Contoh: Bumbu Dapur / Buah" class="mt-1 w-full rounded-xl border-slate-300 text-sm" />
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800">Kelola Kategori Barang</h3>
+                    <button @click="showCategoryModal = false" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+                </div>
+
+                <form @submit.prevent="submitCategory" class="flex gap-2">
+                    <div class="flex-1">
+                        <input
+                            v-model="categoryForm.name"
+                            type="text"
+                            required
+                            placeholder="Kategori baru (mis: Bumbu Dapur, Buah)..."
+                            class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        />
                         <p v-if="categoryForm.errors.name" class="text-xs text-red-600 mt-1">{{ categoryForm.errors.name }}</p>
                     </div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" @click="showCategoryModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
-                        <button type="submit" :disabled="categoryForm.processing" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 font-medium">Simpan</button>
-                    </div>
+                    <button type="submit" :disabled="categoryForm.processing" class="px-4 py-2 h-fit bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 disabled:opacity-50">
+                        Tambah
+                    </button>
                 </form>
+
+                <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                    <div v-for="cat in categories" :key="cat.id" class="px-3 py-2.5 text-sm bg-white">
+                        <form v-if="editingCategoryId === cat.id" @submit.prevent="submitEditCategory(cat)" class="space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <input
+                                    v-model="editCategoryForm.name"
+                                    type="text"
+                                    required
+                                    class="flex-1 rounded-lg border-slate-300 text-sm py-1.5 focus:border-emerald-500 focus:ring-emerald-500"
+                                />
+                                <button type="submit" :disabled="editCategoryForm.processing" class="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg disabled:opacity-50">
+                                    Simpan
+                                </button>
+                                <button type="button" @click="cancelEditCategory" class="text-xs font-medium text-slate-500 hover:bg-slate-100 px-2 py-1.5 rounded-lg">
+                                    Batal
+                                </button>
+                            </div>
+                            <p v-if="editCategoryForm.errors.name" class="text-xs text-red-600">{{ editCategoryForm.errors.name }}</p>
+                        </form>
+                        <div v-else class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="font-medium text-slate-800">{{ cat.name }}</span>
+                                <span class="ml-2 text-xs text-slate-400">({{ cat.products_count ?? 0 }} barang)</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    @click="startEditCategory(cat)"
+                                    class="text-xs font-medium text-emerald-700 hover:text-emerald-800 px-2 py-1 rounded-lg hover:bg-emerald-50"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    v-if="(cat.products_count ?? 0) === 0"
+                                    type="button"
+                                    @click="deleteCategory(cat)"
+                                    class="text-xs font-medium text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50"
+                                >
+                                    Hapus
+                                </button>
+                                <span v-else class="text-[11px] text-slate-400 px-1">Dipakai</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button type="button" @click="showCategoryModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
+                </div>
             </div>
         </div>
 
@@ -360,6 +514,82 @@ const submitCategory = () => {
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- Modal Kelola Satuan Dinamis -->
+        <div v-if="showUnitModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800">Kelola Satuan Barang</h3>
+                    <button @click="showUnitModal = false" class="text-slate-400 hover:text-slate-600 text-lg leading-none">&times;</button>
+                </div>
+
+                <form @submit.prevent="submitUnit" class="flex gap-2">
+                    <div class="flex-1">
+                        <input
+                            v-model="unitForm.name"
+                            type="text"
+                            required
+                            placeholder="Satuan baru (mis: pcs, pack, dus, ikat)..."
+                            class="w-full rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                        />
+                        <p v-if="unitForm.errors.name" class="text-xs text-red-600 mt-1">{{ unitForm.errors.name }}</p>
+                    </div>
+                    <button type="submit" :disabled="unitForm.processing" class="px-4 py-2 h-fit bg-emerald-600 text-white text-sm font-medium rounded-xl hover:bg-emerald-700 disabled:opacity-50">
+                        Tambah
+                    </button>
+                </form>
+
+                <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                    <div v-for="u in unitList" :key="u.id" class="px-3 py-2.5 text-sm bg-white">
+                        <form v-if="editingUnitId === u.id" @submit.prevent="submitEditUnit(u)" class="space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <input
+                                    v-model="editUnitForm.name"
+                                    type="text"
+                                    required
+                                    class="flex-1 rounded-lg border-slate-300 text-sm py-1.5 focus:border-emerald-500 focus:ring-emerald-500"
+                                />
+                                <button type="submit" :disabled="editUnitForm.processing" class="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg disabled:opacity-50">
+                                    Simpan
+                                </button>
+                                <button type="button" @click="cancelEditUnit" class="text-xs font-medium text-slate-500 hover:bg-slate-100 px-2 py-1.5 rounded-lg">
+                                    Batal
+                                </button>
+                            </div>
+                            <p v-if="editUnitForm.errors.name" class="text-xs text-red-600">{{ editUnitForm.errors.name }}</p>
+                        </form>
+                        <div v-else class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="font-medium text-slate-800">{{ u.name }}</span>
+                                <span class="ml-2 text-xs text-slate-400">({{ u.products_count }} barang)</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button
+                                    type="button"
+                                    @click="startEditUnit(u)"
+                                    class="text-xs font-medium text-emerald-700 hover:text-emerald-800 px-2 py-1 rounded-lg hover:bg-emerald-50"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    v-if="u.products_count === 0"
+                                    type="button"
+                                    @click="deleteUnit(u)"
+                                    class="text-xs font-medium text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50"
+                                >
+                                    Hapus
+                                </button>
+                                <span v-else class="text-[11px] text-slate-400 px-1">Dipakai</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button type="button" @click="showUnitModal = false" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Tutup</button>
+                </div>
             </div>
         </div>
     </AuthenticatedLayout>

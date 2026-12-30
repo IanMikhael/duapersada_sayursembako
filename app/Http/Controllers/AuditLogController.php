@@ -32,7 +32,7 @@ class AuditLogController extends Controller
             ->when(!empty($causerIdsFilter), fn ($q) => $q->whereIn('causer_id', $causerIdsFilter))
             ->when($request->date, fn ($q, $d) => $q->whereDate('created_at', $d))
             ->latest('id')
-            ->paginate(15)
+            ->paginate($request->input('per_page') === 'all' ? 100000 : (in_array((int) $request->input('per_page', 10), [10, 25, 50, 100], true) ? (int) $request->input('per_page', 10) : 10))
             ->withQueryString();
 
         return Inertia::render('AuditLogs/Index', [

@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import CustomDatePicker from '@/Components/CustomDatePicker.vue';
 import CustomMultiSelectModal from '@/Components/CustomMultiSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -107,6 +108,8 @@ const formatProps = (obj) => {
                         </tbody>
                     </table>
                 </div>
+
+                <Pagination :paginator="logs" />
             </div>
         </div>
     </AuthenticatedLayout>

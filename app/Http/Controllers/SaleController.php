@@ -24,7 +24,7 @@ class SaleController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $canViewProfit = $user->hasAnyRole(['Admin', 'Owner']);
+        $canViewProfit = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner']);
         $isPembeli = $user->hasRole('Pembeli');
 
         $query = Sale::with(['client', 'items.product', 'user', 'payments.user'])
@@ -43,15 +43,15 @@ class SaleController extends Controller
             ->latest('sold_at')
             ->latest('id');
 
-        $sales = $query->paginate(12)->withQueryString()->through(function ($sale) use ($user, $canViewProfit) {
+        $sales = $query->paginate($request->input('per_page') === 'all' ? 100000 : (in_array((int) $request->input('per_page', 10), [10, 25, 50, 100], true) ? (int) $request->input('per_page', 10) : 10))->withQueryString()->through(function ($sale) use ($user, $canViewProfit) {
             if (!$canViewProfit) {
                 $sale->makeHidden(['total_cost', 'total_profit']);
                 $sale->items->each->makeHidden(['cost_price', 'cost_total', 'profit']);
             }
 
-            $sale->can_edit = $user->hasAnyRole(['Admin', 'Owner'])
+            $sale->can_edit = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner'])
                 || ($user->hasRole('Staf') && $sale->user_id === $user->id && $sale->sold_at->isToday());
-            $sale->can_delete = $user->hasAnyRole(['Admin', 'Owner']);
+            $sale->can_delete = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner']);
 
             return $sale;
         });
@@ -84,7 +84,7 @@ class SaleController extends Controller
 
     public function create(Request $request)
     {
-        $canViewProfit = $request->user()->hasAnyRole(['Admin', 'Owner']);
+        $canViewProfit = $request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner']);
 
         return Inertia::render('Sales/Form', [
             'products' => Product::with('category')->where('is_active', true)->orderBy('name')->get(),
@@ -200,7 +200,7 @@ class SaleController extends Controller
     public function edit(Request $request, Sale $sale)
     {
         $user = $request->user();
-        $canEdit = $user->hasAnyRole(['Admin', 'Owner'])
+        $canEdit = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner'])
             || ($user->hasRole('Staf') && $sale->user_id === $user->id && $sale->sold_at->isToday());
 
         abort_unless($canEdit, 403, 'Anda tidak memiliki izin mengubah transaksi ini.');
@@ -212,7 +212,7 @@ class SaleController extends Controller
             'products' => Product::with('category')->where('is_active', true)->orderBy('name')->get(),
             'clients' => Client::with('user')->where('is_active', true)->orderBy('name')->get(),
             'packages' => Package::with('items.product')->where('is_active', true)->orderBy('name')->get(),
-            'canViewProfit' => $user->hasAnyRole(['Admin', 'Owner']),
+            'canViewProfit' => $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner']),
             'defaultDate' => $sale->sold_at->format('Y-m-d\TH:i'),
         ]);
     }
@@ -220,7 +220,7 @@ class SaleController extends Controller
     public function update(Request $request, Sale $sale)
     {
         $user = $request->user();
-        $canEdit = $user->hasAnyRole(['Admin', 'Owner'])
+        $canEdit = $user->isSuperAdmin() || $user->hasAnyRole(['Admin', 'Owner'])
             || ($user->hasRole('Staf') && $sale->user_id === $user->id && $sale->sold_at->isToday());
 
         abort_unless($canEdit, 403, 'Anda tidak memiliki izin mengubah transaksi ini.');
@@ -289,7 +289,7 @@ class SaleController extends Controller
 
     public function addPayment(Request $request, Sale $sale)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner', 'Staf']) || $request->user()->canAccessPage('sales.index'), 403);
 
         $validated = $request->validate([
             'amount' => ['required', 'integer', 'min:1'],
@@ -332,7 +332,7 @@ class SaleController extends Controller
 
     public function destroy(Request $request, Sale $sale)
     {
-        abort_unless($request->user()->hasAnyRole(['Admin', 'Owner']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->hasAnyRole(['Admin', 'Owner']), 403);
         DB::transaction(function () use ($sale) {
             $sale->loadMissing('items');
             foreach ($sale->items as $oldItem) {

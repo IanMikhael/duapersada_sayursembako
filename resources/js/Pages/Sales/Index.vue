@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import CustomDatePicker from '@/Components/CustomDatePicker.vue';
 import CustomSelectModal from '@/Components/CustomSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -75,11 +76,7 @@ const applyFilters = () => {
     );
 };
 
-let searchTimer = null;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 350);
-});
+
 
 watch([date, paymentStatus, paymentMethod], applyFilters);
 
@@ -173,12 +170,16 @@ const submitPayment = () => {
 
             <!-- Filter Simpel -->
             <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row flex-wrap gap-3">
-                <input
-                    v-model="search"
-                    type="text"
-                    placeholder="Cari no. nota atau client..."
-                    class="w-full sm:flex-1 sm:min-w-[200px] rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
-                />
+                <div class="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[240px]">
+                    <input
+                        v-model="search"
+                        @keyup.enter="applyFilters"
+                        type="text"
+                        placeholder="Cari no. nota atau client..."
+                        class="w-full flex-1 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500"
+                    />
+                    <button type="button" @click="applyFilters" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-xs shrink-0">Cari</button>
+                </div>
                 <div class="w-full sm:w-44"><CustomDatePicker v-model="date" placeholder="Semua Tanggal" label="Filter Tanggal Transaksi" /></div>
                 <div class="w-full sm:w-44"><CustomSelectModal v-model="paymentMethod" :options="[{value: '', label: 'Semua Metode'}, {value: 'cash', label: 'Cash'}, {value: 'transfer', label: 'Transfer'}, {value: 'credit', label: 'Tempo'}, {value: 'kasbon', label: 'Kasbon'}]" placeholder="Semua Metode" title="Pilih Metode Bayar" /></div>
                 <div class="w-full sm:w-44"><CustomSelectModal v-model="paymentStatus" :options="[{value: '', label: 'Semua Status'}, {value: 'paid', label: 'Lunas'}, {value: 'partial', label: 'Sebagian'}, {value: 'unpaid', label: 'Belum Lunas'}]" placeholder="Semua Status" title="Pilih Status Bayar" /></div>
@@ -288,16 +289,7 @@ const submitPayment = () => {
             </div>
 
             <!-- Pagination -->
-            <div v-if="sales.links?.length > 3" class="flex flex-wrap justify-center gap-1.5">
-                <Link
-                    v-for="(link, idx) in sales.links"
-                    :key="idx"
-                    :href="link.url || '#'"
-                    v-html="link.label"
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium border"
-                    :class="link.active ? 'bg-emerald-600 text-white border-emerald-600' : link.url ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50' : 'bg-slate-50 text-slate-400 border-slate-200 pointer-events-none'"
-                />
-            </div>
+            <Pagination :paginator="sales" />
         </div>
 
         <!-- Modal Cicilan / Pelunasan -->

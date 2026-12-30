@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
@@ -12,9 +13,14 @@ const search = ref(props.filters.search || '');
 const showModal = ref(false);
 const editingClient = ref(null);
 
-watch(search, (val) => {
-    router.get(route('clients.index'), { search: val }, { preserveState: true, replace: true });
-});
+const applySearch = () => {
+    router.get(route('clients.index'), { search: search.value }, { preserveState: true, replace: true });
+};
+
+const resetSearch = () => {
+    search.value = '';
+    applySearch();
+};
 
 const form = useForm({
     name: '',
@@ -83,9 +89,11 @@ const submit = () => {
                     {{ $page.props.flash.success }}
                 </div>
 
-                <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80">
+                <form @submit.prevent="applySearch" class="bg-white p-4 rounded-2xl shadow-xs border border-slate-200/80 flex flex-wrap items-center gap-2">
                     <input v-model="search" type="text" placeholder="Cari nama warung / client atau nomor HP..." class="w-full sm:w-80 rounded-xl border-slate-300 text-sm focus:border-emerald-500 focus:ring-emerald-500" />
-                </div>
+                    <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-xs">Cari</button>
+                    <button v-if="search || props.filters.search" type="button" @click="resetSearch" class="px-3 py-2 text-xs text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100">Reset</button>
+                </form>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div v-for="client in clients.data" :key="client.id" class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4">
@@ -120,6 +128,8 @@ const submit = () => {
                         </div>
                     </div>
                 </div>
+
+                <Pagination :paginator="clients" />
             </div>
         </div>
 

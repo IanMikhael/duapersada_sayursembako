@@ -1,4 +1,5 @@
 <script setup>
+import Pagination from '@/Components/Pagination.vue';
 import CustomDatePicker from '@/Components/CustomDatePicker.vue';
 import CustomMultiSelectModal from '@/Components/CustomMultiSelectModal.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
@@ -159,16 +160,7 @@ const typeBadge = (t) => {
             </div>
 
             <!-- Pagination -->
-            <div v-if="movements.links?.length > 3" class="flex flex-wrap justify-center gap-1.5">
-                <Link
-                    v-for="(link, idx) in movements.links"
-                    :key="idx"
-                    :href="link.url || '#'"
-                    v-html="link.label"
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium border"
-                    :class="link.active ? 'bg-emerald-600 text-white border-emerald-600' : link.url ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50' : 'bg-slate-50 text-slate-400 border-slate-200 pointer-events-none'"
-                />
-            </div>
+            <Pagination :paginator="movements" />
         </div>
     </AuthenticatedLayout>
 </template>
