@@ -257,21 +257,43 @@
         </tr>
     </table>
 
+    @php
+        $payStatusMap = [
+            'paid' => ['label' => 'LUNAS', 'bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0'],
+            'partial' => ['label' => 'SEBAGIAN', 'bg' => '#fffbeb', 'color' => '#b45309', 'border' => '#fde68a'],
+            'unpaid' => ['label' => 'UTANG', 'bg' => '#fef2f2', 'color' => '#b91c1c', 'border' => '#fecaca'],
+        ];
+        $payMethodMap = [
+            'cash' => 'Tunai',
+            'transfer' => 'Transfer',
+            'credit' => 'Kredit',
+            'kasbon' => 'Kasbon',
+        ];
+    @endphp
+
     <!-- Rincian Transaksi Per Client -->
     <div class="section-title">Rincian Transaksi Penjualan Per Client ({{ count($clientTransactions) }} Transaksi)</div>
     <table class="data-table">
         <thead>
             <tr>
-                <th class="center" style="width: 5%;">No</th>
-                <th style="width: 19%;">Tanggal & Nota</th>
-                <th style="width: 37%;">Client & Detail Barang Dibeli</th>
-                <th class="right" style="width: 13%;">Omzet</th>
-                <th class="right" style="width: 13%;">Modal</th>
-                <th class="right" style="width: 13%;">Untung</th>
+                <th class="center" style="width: 4%;">No</th>
+                <th style="width: 17%;">Tanggal & Nota</th>
+                <th style="width: 29%;">Client & Detail Barang Dibeli</th>
+                <th class="center" style="width: 11%;">Pembayaran</th>
+                <th class="right" style="width: 10%;">Omzet</th>
+                <th class="right" style="width: 10%;">Modal</th>
+                <th class="right" style="width: 9%;">Untung</th>
+                <th class="right" style="width: 10%;">Sisa Utang</th>
             </tr>
         </thead>
         <tbody>
             @forelse($clientTransactions as $idx => $tx)
+            @php
+                $stKey = $tx['payment_status'] ?? 'paid';
+                $st = $payStatusMap[$stKey] ?? ['label' => strtoupper($stKey), 'bg' => '#f1f5f9', 'color' => '#334155', 'border' => '#cbd5e1'];
+                $mt = $payMethodMap[$tx['payment_method'] ?? 'cash'] ?? ucfirst($tx['payment_method'] ?? '-');
+                $sisa = (int) ($tx['remaining_amount'] ?? 0);
+            @endphp
             <tr class="{{ $idx % 2 === 1 ? 'row-even' : '' }}">
                 <td class="center" style="color: #64748b;">{{ $idx + 1 }}</td>
                 <td>
@@ -280,7 +302,7 @@
                     <span style="font-size: 8.5px; color: #64748b;">Kasir: {{ $tx['cashier_name'] }}</span>
                 </td>
                 <td>
-                    <strong style="font-size: 10px; color: #0f172a;">{{ $tx['client_name'] }}</strong>
+                    <strong style="font-size: 9.5px; color: #0f172a;">{{ $tx['client_name'] }}</strong>
                     <ul class="item-list">
                         @foreach($tx['items'] as $item)
                             <li>
@@ -292,22 +314,35 @@
                         @endforeach
                     </ul>
                 </td>
+                <td class="center">
+                    <span style="display:inline-block; padding:1px 5px; border-radius:4px; font-size:8px; font-weight:bold; background-color:{{ $st['bg'] }}; color:{{ $st['color'] }}; border:1px solid {{ $st['border'] }};">
+                        {{ $st['label'] }}
+                    </span>
+                    <div style="font-size: 8.5px; color: #475569; margin-top: 2px;">{{ $mt }}</div>
+                    @if(!empty($tx['due_date']) && $sisa > 0)
+                        <div style="font-size: 7.5px; color: #b45309; margin-top: 1px;">JT: {{ $tx['due_date'] }}</div>
+                    @endif
+                </td>
                 <td class="right bold">Rp {{ number_format($tx['omzet'], 0, ',', '.') }}</td>
                 <td class="right" style="color: #475569;">Rp {{ number_format($tx['modal'], 0, ',', '.') }}</td>
                 <td class="right bold {{ $tx['profit'] < 0 ? 'red' : 'green' }}">Rp {{ number_format($tx['profit'], 0, ',', '.') }}</td>
+                <td class="right bold {{ $sisa > 0 ? 'red' : 'green' }}">
+                    Rp {{ number_format($sisa, 0, ',', '.') }}
+                </td>
             </tr>
             @empty
             <tr>
-                <td colspan="6" class="center" style="padding: 18px; color: #94a3b8;">Tidak ada transaksi penjualan pada periode ini.</td>
+                <td colspan="8" class="center" style="padding: 18px; color: #94a3b8;">Tidak ada transaksi penjualan pada periode ini.</td>
             </tr>
             @endforelse
 
             @if(count($clientTransactions) > 0)
             <tr class="total-row">
-                <td colspan="3" class="right">TOTAL KESELURUHAN PERIODE INI</td>
+                <td colspan="4" class="right">TOTAL KESELURUHAN PERIODE INI</td>
                 <td class="right">Rp {{ number_format($summary['omzet'], 0, ',', '.') }}</td>
                 <td class="right">Rp {{ number_format($summary['total_cost'], 0, ',', '.') }}</td>
                 <td class="right">Rp {{ number_format($summary['gross_profit'], 0, ',', '.') }}</td>
+                <td class="right {{ ($summary['total_remaining'] ?? 0) > 0 ? 'red' : '' }}">Rp {{ number_format($summary['total_remaining'] ?? 0, 0, ',', '.') }}</td>
             </tr>
             @endif
         </tbody>

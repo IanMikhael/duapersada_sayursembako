@@ -13,6 +13,10 @@
         .sub { font-size: 9.5px; color: #64748b; margin-top: 2px; }
         .badge { display: inline-block; background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 3px 8px; border-radius: 6px; font-size: 9px; font-weight: bold; letter-spacing: 0.5px; }
         .inv-no { font-family: monospace; font-size: 11.5px; font-weight: bold; color: #0f172a; margin-top: 5px; }
+        .status-badge { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 8.5px; font-weight: bold; letter-spacing: 0.4px; margin-top: 4px; }
+        .status-paid { background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .status-partial { background-color: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .status-unpaid { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
         .info-box { width: 100%; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
         .info-box td { vertical-align: top; font-size: 10.5px; line-height: 1.45; }
         .label { font-size: 8.5px; text-transform: uppercase; color: #64748b; font-weight: bold; letter-spacing: 0.5px; }
@@ -23,6 +27,13 @@
         .total-table { width: 100%; border-top: 2px dashed #cbd5e1; padding-top: 12px; margin-top: 4px; }
         .total-label { font-size: 11px; font-weight: bold; color: #475569; text-transform: uppercase; }
         .total-val { font-size: 17px; font-weight: bold; color: #047857; text-align: right; }
+        .pay-box { width: 100%; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; margin-top: 12px; font-size: 10px; }
+        .pay-box td { padding: 2px 0; }
+        .pay-notes { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1; color: #475569; font-size: 9.5px; }
+        .history-title { font-size: 9.5px; font-weight: bold; color: #065f46; text-transform: uppercase; letter-spacing: 0.4px; margin: 14px 0 6px 0; }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+        .history-table th { background-color: #ecfdf5; color: #065f46; font-weight: bold; text-align: left; padding: 5px 7px; border: 1px solid #a7f3d0; font-size: 8.5px; }
+        .history-table td { padding: 5px 7px; border: 1px solid #e2e8f0; vertical-align: top; }
         .footer { margin-top: 20px; text-align: center; font-size: 9.5px; color: #94a3b8; }
     </style>
 </head>
@@ -35,6 +46,25 @@
             $logoBase64 = 'data:image/' . $ext . ';base64,' . base64_encode(file_get_contents($logoFullPath));
         }
         $soldAtLocal = $sale->sold_at->copy()->timezone('Asia/Jakarta');
+
+        $statusMap = [
+            'paid' => ['label' => 'LUNAS', 'class' => 'status-paid'],
+            'partial' => ['label' => 'BAYAR SEBAGIAN', 'class' => 'status-partial'],
+            'unpaid' => ['label' => 'UTANG / BELUM LUNAS', 'class' => 'status-unpaid'],
+        ];
+        $payStatus = $statusMap[$sale->payment_status ?? 'paid'] ?? ['label' => strtoupper($sale->payment_status ?? 'LUNAS'), 'class' => 'status-paid'];
+
+        $methodMap = [
+            'cash' => 'Tunai',
+            'transfer' => 'Transfer',
+            'credit' => 'Kredit',
+            'kasbon' => 'Kasbon',
+        ];
+        $payMethod = $methodMap[$sale->payment_method ?? 'cash'] ?? ucfirst($sale->payment_method ?? 'Tunai');
+
+        $paidAmount = (int) ($sale->paid_amount ?? ($sale->payment_status === 'paid' ? $sale->total : 0));
+        $remainingAmount = (int) ($sale->remaining_amount ?? max(0, $sale->total - $paidAmount));
+        $payments = $sale->payments ? $sale->payments->sortBy('paid_at') : collect();
     @endphp
 
     <div class="card">
@@ -61,6 +91,7 @@
                 <td style="text-align: right; vertical-align: middle;">
                     <span class="badge">NOTA BELANJA</span>
                     <div class="inv-no">{{ $sale->invoice_no }}</div>
+                    <span class="status-badge {{ $payStatus['class'] }}">{{ $payStatus['label'] }}</span>
                 </td>
             </tr>
         </table>
@@ -110,6 +141,73 @@
                 <td class="total-val">Rp {{ number_format($sale->total, 0, ',', '.') }}</td>
             </tr>
         </table>
+
+        <table class="pay-box">
+            <tr>
+                <td style="color: #64748b; width: 40%;">Status Pembayaran</td>
+                <td class="right" style="font-weight: bold;">
+                    <span class="status-badge {{ $payStatus['class'] }}" style="margin-top: 0;">{{ $payStatus['label'] }}</span>
+                </td>
+            </tr>
+            <tr>
+                <td style="color: #64748b;">Metode Pembayaran</td>
+                <td class="right" style="font-weight: bold; color: #0f172a;">{{ $payMethod }}</td>
+            </tr>
+            @if(($sale->payment_status ?? 'paid') !== 'paid' || $remainingAmount > 0)
+            <tr>
+                <td style="color: #64748b;">Sudah Dibayar</td>
+                <td class="right" style="font-weight: bold; color: #047857;">Rp {{ number_format($paidAmount, 0, ',', '.') }}</td>
+            </tr>
+            <tr>
+                <td style="color: #64748b;">Sisa Tagihan / Utang</td>
+                <td class="right" style="font-weight: bold; color: #b91c1c;">Rp {{ number_format($remainingAmount, 0, ',', '.') }}</td>
+            </tr>
+            @endif
+            @if(!empty($sale->due_date) && $remainingAmount > 0)
+            <tr>
+                <td style="color: #64748b;">Jatuh Tempo</td>
+                <td class="right" style="font-weight: bold; color: #b45309;">{{ \Carbon\Carbon::parse($sale->due_date)->format('d M Y') }}</td>
+            </tr>
+            @endif
+            @if(!empty($sale->payment_notes))
+            <tr>
+                <td colspan="2" class="pay-notes">
+                    <strong>Catatan:</strong> {{ $sale->payment_notes }}
+                </td>
+            </tr>
+            @endif
+        </table>
+
+        @if($payments->count() > 0)
+            <div class="history-title">Riwayat Pembayaran / Cicilan ({{ $payments->count() }})</div>
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th style="width: 24px; text-align: center;">No</th>
+                        <th style="width: 27%;">Tanggal</th>
+                        <th style="width: 17%;">Metode</th>
+                        <th>Catatan / Penerima</th>
+                        <th class="right" style="width: 22%;">Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($payments->values() as $pIdx => $payment)
+                    <tr>
+                        <td style="text-align: center; color: #64748b;">{{ $pIdx + 1 }}</td>
+                        <td>{{ $payment->paid_at ? $payment->paid_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB' : '-' }}</td>
+                        <td>{{ $methodMap[$payment->payment_method ?? 'cash'] ?? ucfirst($payment->payment_method ?? '-') }}</td>
+                        <td style="color: #475569;">
+                            {{ $payment->notes ?: '-' }}
+                            @if($payment->user?->name)
+                                <div style="font-size: 8px; color: #94a3b8;">Oleh: {{ $payment->user->name }}</div>
+                            @endif
+                        </td>
+                        <td class="right" style="font-weight: bold; color: #047857;">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
 
         <div class="footer">
             Terima kasih telah berbelanja di {{ $settings['business_name'] ?? 'Dua Persada' }}.

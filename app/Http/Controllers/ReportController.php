@@ -68,6 +68,7 @@ class ReportController extends Controller
         $omzet = (int) $sales->sum('total');
         $totalCost = (int) $sales->sum('total_cost');
         $grossProfit = (int) $sales->sum('total_profit');
+        $totalRemaining = (int) $sales->sum('remaining_amount');
 
         $wasteLoss = (int) Waste::whereBetween('wasted_at', [$start, $end])->sum('total');
         $netProfit = $grossProfit - $wasteLoss;
@@ -86,6 +87,11 @@ class ReportController extends Controller
                 'omzet' => (int) $sale->total,
                 'modal' => (int) $sale->total_cost,
                 'profit' => (int) $sale->total_profit,
+                'payment_status' => $sale->payment_status ?? 'paid',
+                'payment_method' => $sale->payment_method ?? 'cash',
+                'paid_amount' => (int) ($sale->paid_amount ?? ($sale->payment_status === 'paid' ? $sale->total : 0)),
+                'remaining_amount' => (int) ($sale->remaining_amount ?? 0),
+                'due_date' => $sale->due_date ? Carbon::parse($sale->due_date)->format('d/m/Y') : null,
                 'items' => $sale->items->map(fn ($item) => [
                     'id' => $item->id,
                     'product_name' => $item->product?->name ?? 'Barang Dihapus',
@@ -120,6 +126,7 @@ class ReportController extends Controller
                 'gross_profit' => $grossProfit,
                 'waste_loss' => $wasteLoss,
                 'net_profit' => $netProfit,
+                'total_remaining' => $totalRemaining,
             ],
             'clientTransactions' => $clientTransactions,
             'priceChanges' => $priceChanges,
