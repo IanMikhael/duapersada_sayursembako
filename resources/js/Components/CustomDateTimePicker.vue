@@ -1,12 +1,27 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref , onMounted, onUnmounted } from 'vue';
 
+const emit = defineEmits(['update:modelValue']);
 const props = defineProps({
+  liveNow: { type: Boolean, default: true },
     modelValue: { type: String, default: '' },
     label: { type: String, default: 'Tanggal & Jam Transaksi' },
 });
 
-const emit = defineEmits(['update:modelValue']);
+
+const formatNowLocal = () => {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+};
+const isManualTime = ref(false);
+let liveTimer = null;
+
+const setToNow = () => {
+  isManualTime.value = false;
+  emit('update:modelValue', formatNowLocal());
+};
+
 const isOpen = ref(false);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -128,6 +143,24 @@ const apply = () => {
     emit('update:modelValue', `${dateStr}T${hourPart.value}:${minutePart.value}`);
     isOpen.value = false;
 };
+
+onMounted(() => {
+  if (!props.liveNow) return;
+  emit('update:modelValue', formatNowLocal());
+  liveTimer = setInterval(() => {
+    if (!props.liveNow || isManualTime.value) return;
+    const modalOpen = typeof isOpen !== 'undefined' ? Boolean(isOpen.value) : false;
+    if (modalOpen) return;
+    emit('update:modelValue', formatNowLocal());
+  }, 15000);
+});
+
+onUnmounted(() => {
+  if (liveTimer) {
+    clearInterval(liveTimer);
+    liveTimer = null;
+  }
+});
 </script>
 
 <template>

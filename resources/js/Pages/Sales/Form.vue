@@ -191,7 +191,7 @@ const submit = () => {
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                                 Tanggal & Jam Transaksi
                             </label>
-                            <CustomDateTimePicker v-model="form.sold_at" label="Tanggal & Jam Transaksi" />
+                            <CustomDateTimePicker v-model="form.sold_at" label="Tanggal & Jam Transaksi" :live-now="!isEdit" />
                             <InputError :message="form.errors.sold_at" class="mt-1" />
                         </div>
 
